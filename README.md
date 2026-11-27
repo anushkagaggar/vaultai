@@ -64,7 +64,7 @@ pinned: false
 #### 3️⃣ **Investment Allocation Agent**
 - Risk-profile → allocation template: `conservative (20/60/20)`, `moderate (50/30/20)`, `aggressive (75/15/10)`
 - Equity / Debt / Liquid split with per-bucket INR amounts
-- LLM-generated narration via Groq (`llama3-8b-8192`) — guardrailed: never receives raw price data
+- LLM-generated narration via Groq (`llama-3.1-8b-instant`) — guardrailed: never receives raw price data
 - External data freshness tracking (`live / cached / fallback`)
 
 #### 4️⃣ **Goal Planning Agent**
@@ -188,10 +188,11 @@ POST /plans/chat { message: "...", income_monthly: 80000 }
 ## 🛠️ V3 Tech Stack
 
 ### Frontend
-- **Framework:** Next.js 15 (App Router)
+- **Framework:** Next.js 16.1.6 (App Router)
 - **Language:** TypeScript
-- **Styling:** Tailwind CSS v4 + inline styles
-- **State:** React 19 hooks + localStorage (plan refs)
+- **UI:** React 19.2, `lucide-react` (icons), `recharts` (charts)
+- **Styling:** Predominantly inline `style={{}}` props. Tailwind CSS v4 is installed and loaded in `globals.css`, but only a handful of `className` usages exist
+- **State / data:** React hooks + localStorage (plan refs); no state-management library. API calls are plain `fetch` through `lib/backend.ts`
 - **Deployment:** Vercel
 
 ### Backend
@@ -204,11 +205,13 @@ POST /plans/chat { message: "...", income_monthly: 80000 }
 - **Deployment:** Hugging Face Spaces (Docker)
 
 ### AI & Planning
-- **LLM Provider:** Groq API (`llama3-8b-8192`)
-- **Agent Framework:** LangGraph
-- **Optimiser:** `scipy.optimize` / linear programming (budget)
+- **LLM Provider:** Groq API (`llama-3.1-8b-instant`), called over its OpenAI-compatible REST endpoint with `httpx` (no Groq SDK)
+- **Agent Framework:** LangGraph (`StateGraph` + in-memory `MemorySaver` checkpointer)
+- **Optimiser:** `scipy.optimize.linprog` + NumPy / linear programming (budget)
+- **Market Data:** FRED API via `httpx`, with cached and hard-coded fallback rates
 - **Vector DB:** Qdrant Cloud (carried from V2)
-- **Embeddings:** Sentence Transformers 384-dim (carried from V2)
+- **Embeddings:** Sentence Transformers `all-MiniLM-L6-v2`, 384-dim (carried from V2)
+- **Document Parsing:** `pypdf` (carried from V2)
 
 ### Infrastructure
 - **Frontend:** https://vaultai-frontend.vercel.app/
@@ -640,7 +643,7 @@ VaultAI V2 is a deterministic financial intelligence platform transforming raw e
 
 ### Prerequisites
 - **Python 3.11+**
-- **Node.js 18+**
+- **Node.js 20.9+** (required by Next.js 16)
 - **PostgreSQL** (or Neon account)
 - **Qdrant Cloud** account
 - **Groq API** key
