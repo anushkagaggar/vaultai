@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
+        extra="ignore",  # .env also holds keys read via os.getenv (e.g. QDRANT_*)
     )
 
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
