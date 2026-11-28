@@ -20,10 +20,6 @@ class Expense(Base):
     )
 
     amount = Column(Float, nullable=False)
-    __table_args__ = (
-    CheckConstraint("amount > 0", name="check_amount_positive"),
-    Index("idx_expenses_user_date", "user_id", "expense_date"),
-    )
 
     category = Column(String(100), nullable=False)
 
@@ -35,9 +31,12 @@ class Expense(Base):
 
     user = relationship("User", backref="expenses")
 
+    # One definition only: a second __table_args__ would silently replace this one
+    # and drop the CHECK constraint.
     __table_args__ = (
-    Index("idx_expenses_user_date", "user_id", "expense_date"),
+        CheckConstraint("amount > 0", name="check_amount_positive"),
+        Index("idx_expenses_user_date", "user_id", "expense_date"),
     )
-    
+
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())

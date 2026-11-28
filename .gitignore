@@ -34,3 +34,6 @@ dist/
 build/
 
 backend/uploads/
+
+# Private planning notes
+plan.md
