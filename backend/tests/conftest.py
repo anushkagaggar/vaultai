@@ -32,6 +32,24 @@ async def override_get_db():
 app.dependency_overrides[get_db] = override_get_db
 
 
+@pytest.fixture(autouse=True)
+def _no_real_redis(monkeypatch):
+    """Tests never touch a real Redis, even if backend/.env sets REDIS_URL.
+
+    Each test starts with Redis disabled, empty in-memory caches and empty rate-limit
+    counters. A test that wants Redis injects fakeredis via app.core.redis.use_client().
+    """
+    from app.core import cache, redis as redis_core
+    from app.middleware import ratelimit
+
+    monkeypatch.delenv("REDIS_URL", raising=False)
+    redis_core.reset()
+    cache.clear_memory()
+    ratelimit.reset()
+    yield
+    redis_core.reset()
+
+
 @pytest_asyncio.fixture(scope="session", autouse=True)
 async def setup_db():
 

@@ -88,6 +88,26 @@ LLM_FINISH = Counter(
     ["node", "model", "reason"],
 )
 
+CACHE_REQUESTS = Counter(
+    "vaultai_cache_total",
+    "Cache lookups, by cache name and result (hit or miss).",
+    ["cache", "result"],
+)
+RATELIMIT_BLOCKED = Counter(
+    "vaultai_ratelimit_blocked_total",
+    "Requests rejected with 429, by limiter (the route template).",
+    ["limiter"],
+)
+REDIS_ERRORS = Counter(
+    "vaultai_redis_errors_total",
+    "Failed Redis operations, by component. Each one means a fallback to in-memory.",
+    ["component"],
+)
+REDIS_DEGRADED = Gauge(
+    "vaultai_redis_degraded",
+    "1 while Redis is configured but unreachable (callers are using in-memory fallbacks), else 0.",
+)
+
 # ---------------------------------------------------------------------------
 # HTTP middleware
 # ---------------------------------------------------------------------------

@@ -51,3 +51,5 @@ sentence-transformers
 torch
 langgraph
 prometheus-client
+redis
+fakeredis

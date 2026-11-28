@@ -25,6 +25,7 @@ from app.routes import insights
 from app.routes import executions
 from app.routes.system import router as system_router
 from app.routes import plans
+from app.core.redis import close_redis
 from app.observability.metrics import (
     install_llm_metrics,
     metrics_middleware,
@@ -88,6 +89,10 @@ async def startup_event():
         print("Qdrant connected")
     except Exception as e:
         print("Qdrant unavailable — RAG disabled:", e)
+
+@app.on_event("shutdown")
+async def shutdown_event():
+    await close_redis()
 
 # ── Routes ────────────────────────────────────────────────────────────────────
 @app.get("/")
