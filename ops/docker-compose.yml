@@ -1,0 +1,79 @@
+# Local observability stack for VaultAI.
+#
+#   docker compose up -d                       -> redis, prometheus, grafana
+#   docker compose --profile mlflow up -d      -> the same, plus MLflow (used from V7)
+#   docker compose down                        -> stop (data kept in volumes)
+#   docker compose down -v                     -> stop AND delete stored data
+#
+# The API itself is NOT in here: you keep running uvicorn on your machine, and
+# Prometheus (inside Docker) reaches it at host.docker.internal:8000.
+#
+# Every port is bound to 127.0.0.1 so nothing is exposed to your Wi-Fi/LAN.
+
+name: vaultai-ops
+
+services:
+  redis:
+    image: redis:7.4-alpine
+    # No persistence: Redis here is a cache and rate-limit store, losing it is fine.
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d      # keep a week of history; plenty for dev
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./secrets:/etc/prometheus/secrets:ro  # holds metrics_token (git-ignored)
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # already automatic on Docker Desktop; needed on Linux
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.6.0
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      # Set GRAFANA_ADMIN_PASSWORD in ops/.env (git-ignored). Falls back to "admin" for a quick start.
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3001:3000"                 # 3001 on your machine: Next.js already uses 3000
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+  mlflow:
+    profiles: ["mlflow"]                      # off by default; nothing logs to it until V7
+    image: ghcr.io/mlflow/mlflow:v3.1.1
+    command: >
+      mlflow server
+      --host 0.0.0.0 --port 5000
+      --backend-store-uri sqlite:////mlflow/mlflow.db
+      --default-artifact-root /mlflow/artifacts
+    volumes:
+      - mlflow-data:/mlflow
+    ports:
+      - "127.0.0.1:5000:5000"
+    restart: unless-stopped
+
+volumes:
+  prometheus-data:
+  grafana-data:
+  mlflow-data:

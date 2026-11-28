@@ -37,3 +37,7 @@ backend/uploads/
 
 # Private planning notes
 plan.md
+
+# Local ops stack: secrets and per-machine settings
+ops/secrets/
+ops/.env

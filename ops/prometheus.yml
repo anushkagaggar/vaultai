@@ -1,0 +1,23 @@
+# Prometheus configuration (local dev).
+# After editing, restart with:  docker compose restart prometheus
+
+global:
+  scrape_interval: 15s       # how often Prometheus visits each target
+  evaluation_interval: 15s   # how often alert/recording rules would run (none yet)
+
+scrape_configs:
+  # The VaultAI API running on your machine (uvicorn), seen from inside Docker.
+  - job_name: vaultai-api
+    metrics_path: /metrics
+    authorization:
+      type: Bearer
+      # Must contain exactly the METRICS_TOKEN from backend/.env. Create it once
+      # (see ops/README.md). The file is git-ignored.
+      credentials_file: /etc/prometheus/secrets/metrics_token
+    static_configs:
+      - targets: ["host.docker.internal:8000"]
+
+  # Prometheus monitoring itself (handy for checking it is healthy).
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
