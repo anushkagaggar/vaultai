@@ -25,8 +25,13 @@ from app.routes import insights
 from app.routes import executions
 from app.routes.system import router as system_router
 from app.routes import plans
+from app.observability.metrics import (
+    install_llm_metrics,
+    metrics_middleware,
+    router as metrics_router,
+)
 
-app = FastAPI(title="VaultAI V2")  # redirect_slashes=True (default) — handles /expenses → /expenses/ automatically
+app =FastAPI(title="VaultAI V2")  # redirect_slashes=True (default) — handles /expenses → /expenses/ automatically
 
 # ── Middleware (order matters: added last = runs first) ───────────────────────
 
@@ -54,6 +59,10 @@ app.add_exception_handler(Exception, generic_exception_handler)
 
 # ── HTTP middleware ───────────────────────────────────────────────────────────
 app.middleware("http")(log_requests)
+app.middleware("http")(metrics_middleware)   # added after log_requests -> runs first (outermost)
+
+# ── LLM metrics: the gateway calls this after every Groq request ──────────────
+install_llm_metrics()
 
 # ── Routers ───────────────────────────────────────────────────────────────────
 app.include_router(auth.router)
@@ -63,6 +72,7 @@ app.include_router(executions.router)
 app.include_router(system_router)
 app.include_router(plans.router)
 app.include_router(rag.router)
+app.include_router(metrics_router)   # GET /metrics (off unless METRICS_TOKEN is set)
 
 # ── Logging ───────────────────────────────────────────────────────────────────
 logging.basicConfig(
