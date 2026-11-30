@@ -31,6 +31,12 @@ from app.observability.metrics import (
     metrics_middleware,
     router as metrics_router,
 )
+from app.observability.request_id import (
+    HEADER_NAME as REQUEST_ID_HEADER,
+    LOG_FORMAT,
+    RequestIdMiddleware,
+    install_request_id_logging,
+)
 
 app =FastAPI(title="VaultAI V2")  # redirect_slashes=True (default) — handles /expenses → /expenses/ automatically
 
@@ -51,6 +57,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=[REQUEST_ID_HEADER],   # lets browser JS read X-Request-ID from API responses
 )
 
 # ── Exception handlers ────────────────────────────────────────────────────────
@@ -61,6 +68,10 @@ app.add_exception_handler(Exception, generic_exception_handler)
 # ── HTTP middleware ───────────────────────────────────────────────────────────
 app.middleware("http")(log_requests)
 app.middleware("http")(metrics_middleware)   # added after log_requests -> runs first (outermost)
+
+# 3. Request IDs — added last, so it is the outermost layer: even CORS preflights and
+#    rejected requests get an id, and every log line below it can print it.
+app.add_middleware(RequestIdMiddleware)
 
 # ── LLM metrics: the gateway calls this after every Groq request ──────────────
 install_llm_metrics()
@@ -76,9 +87,10 @@ app.include_router(rag.router)
 app.include_router(metrics_router)   # GET /metrics (off unless METRICS_TOKEN is set)
 
 # ── Logging ───────────────────────────────────────────────────────────────────
+install_request_id_logging()   # every log record gets .request_id (must run before the first log line)
 logging.basicConfig(
     level=logging.INFO,
-    format="%(asctime)s | %(levelname)s | %(message)s",
+    format=LOG_FORMAT,         # "time | LEVEL | request-id | message"
 )
 
 # ── Startup ───────────────────────────────────────────────────────────────────
