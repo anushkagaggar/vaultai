@@ -10,8 +10,7 @@ import {
   deleteExpense,
 } from "../../lib/backend";
 import AuthenticatedLayout from "../components/Authenticatedlayout";
-
-const CATEGORIES = ["Food", "Transport", "Shopping", "Utilities", "Health", "Entertainment", "Other"];
+import { CATEGORIES } from "../../lib/categories";
 
 const CAT_COLORS: Record<string, string> = {
   food: "#F97316", transport: "#3B82F6", shopping: "#EC4899",

@@ -16,6 +16,9 @@ venv/
 # Alembic cache
 alembic/versions/__pycache__/
 
+backend/test.db
+
+
 # OS
 .DS_Store
 Thumbs.db
@@ -34,3 +37,10 @@ dist/
 build/
 
 backend/uploads/
+
+# Private planning notes
+plan.md
+
+# Local ops stack: secrets and per-machine settings
+ops/secrets/
+ops/.env

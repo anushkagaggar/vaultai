@@ -15,8 +15,8 @@ DESIGN PRINCIPLES
      - freshness           ("live" | "cached" | "fallback")
    invest_explain receives only allocation percentages — never this object.
 
-3. CACHE BEFORE NETWORK — module-level TTL cache.
-   Macro rates: 7-day TTL. Avoids hammering free-tier APIs.
+3. CACHE BEFORE NETWORK — app.core.cache (Redis when configured, in-memory
+   otherwise). Macro rates: 7-day TTL. Avoids hammering free-tier APIs.
 
 4. ALL I/O ASYNC — invest_fetch_data is async; everything here is awaitable.
 
@@ -34,7 +34,9 @@ import os
 import time
 
 import httpx
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator
+
+from app.core.cache import cache_get, cache_set, clear_memory
 
 logger = logging.getLogger(__name__)
 
@@ -49,8 +51,7 @@ _FRED_BASE_URL = "https://api.stlouisfed.org/fred/series/observations"
 _API_TIMEOUT_S = 8
 _TTL_MACRO_S   = 7 * 24 * 3600   # 7 days
 
-# Module-level cache: key -> (value, fetched_at_epoch)
-_CACHE: dict[str, tuple[object, float]] = {}
+_CACHE_NAME = "macro"          # cache name in app.core.cache (Redis key part + metric label)
 
 
 # ---------------------------------------------------------------------------
@@ -108,24 +109,25 @@ class MarketContext(BaseModel):
 # Cache helpers
 # ---------------------------------------------------------------------------
 
-def _cache_get(key: str, ttl_s: float) -> object | None:
-    entry = _CACHE.get(key)
-    if entry is None:
+async def _cached_macro() -> MacroRates | None:
+    """The cached FRED rates, or None (miss, or a stored value that no longer fits the model)."""
+    data = await cache_get(_CACHE_NAME, "fred")
+    if data is None:
         return None
-    value, fetched_at = entry
-    if time.time() - fetched_at < ttl_s:
-        return value
-    del _CACHE[key]
-    return None
+    try:
+        return MacroRates.model_validate(data)
+    except ValidationError:
+        logger.warning("market_api: cached macro rates are invalid - ignoring them")
+        return None
 
 
-def _cache_set(key: str, value: object) -> None:
-    _CACHE[key] = (value, time.time())
+async def _store_macro(rates: MacroRates) -> None:
+    await cache_set(_CACHE_NAME, "fred", rates.model_dump(), _TTL_MACRO_S)
 
 
 def clear_cache() -> None:
-    """Clear module-level cache. Call in tests between runs."""
-    _CACHE.clear()
+    """Clear the in-process cache tier. Call in tests between runs."""
+    clear_memory()
 
 
 # ---------------------------------------------------------------------------
@@ -147,13 +149,12 @@ async def _fetch_fred_macro() -> MacroRates | None:
         logger.debug("market_api: FRED_API_KEY not set — skipping FRED fetch")
         return None
 
-    cached = _cache_get("fred_macro", _TTL_MACRO_S)
+    cached = await _cached_macro()
     if cached is not None:
-        c = cached  # type: ignore[assignment]
         logger.debug("market_api: FRED macro from cache")
         return MacroRates(
-            risk_free_rate_pct=c.risk_free_rate_pct,
-            inflation_pct=c.inflation_pct,
+            risk_free_rate_pct=cached.risk_free_rate_pct,
+            inflation_pct=cached.inflation_pct,
             source="fred_cached",
         )
 
@@ -196,7 +197,7 @@ async def _fetch_fred_macro() -> MacroRates | None:
             inflation_pct=float(inf_obs),
             source="fred_live",
         )
-        _cache_set("fred_macro", rates)
+        await _store_macro(rates)
         logger.info(
             "market_api: FRED live — rfr=%.2f%% inflation=%.2f%%",
             rates.risk_free_rate_pct, rates.inflation_pct,

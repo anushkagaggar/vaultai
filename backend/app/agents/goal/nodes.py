@@ -79,11 +79,8 @@ Author: VaultAI V3
 from __future__ import annotations
 
 import logging
-import os
 import re
 from datetime import date, datetime
-
-import httpx
 
 from app.agents.State import (
     VaultAIState,
@@ -98,6 +95,7 @@ from app.simulation.forecast import (
     debt_payoff_schedule,
     multi_goal_tradeoff,
 )
+from app.llm.gateway import DEFAULT_MODEL, LLMConfigError, LLMError, chat as llm_chat
 
 logger = logging.getLogger(__name__)
 
@@ -105,8 +103,7 @@ logger = logging.getLogger(__name__)
 # Constants
 # ---------------------------------------------------------------------------
 
-GROQ_API_URL   = "https://api.groq.com/openai/v1/chat/completions"
-GROQ_MODEL     = "llama-3.1-8b-instant"
+GROQ_MODEL     = DEFAULT_MODEL
 GROQ_TIMEOUT_S = 15
 
 DEFAULT_ANNUAL_RATE = 0.07   # 7% — conservative long-run blended rate
@@ -614,14 +611,6 @@ async def goal_explain(state: VaultAIState) -> VaultAIState:
     outcomes    = state.get("projected_outcomes") or {}
     assumptions = state.get("assumptions") or {}
 
-    api_key = os.environ.get("GROQ_API_KEY", "")
-    if not api_key:
-        logger.warning("goal_explain: GROQ_API_KEY not set — skipping LLM")
-        return {
-            **state, **mark_degraded(state, "GROQ_API_KEY not configured"),
-            "graph_trace": trace, "llm_explanation": None,
-        }
-
     label     = outcomes.get("feasibility_label", "UNKNOWN")
     target    = assumptions.get("target_amount", 0)
     horizon   = assumptions.get("horizon_months", 0)
@@ -660,34 +649,25 @@ async def goal_explain(state: VaultAIState) -> VaultAIState:
 
     msg = ""
     try:
-        async with httpx.AsyncClient(timeout=GROQ_TIMEOUT_S) as client:
-            resp = await client.post(
-                GROQ_API_URL,
-                headers={"Authorization": f"Bearer {api_key}",
-                         "Content-Type": "application/json"},
-                json={
-                    "model":       GROQ_MODEL,
-                    "messages":    [{"role": "system", "content": system_prompt},
-                                    {"role": "user",   "content": user_content}],
-                    "temperature": 0.2,
-                    "max_tokens":  300,
-                },
-            )
-            resp.raise_for_status()
-            raw = resp.json()["choices"][0]["message"]["content"].strip()
+        result = await llm_chat(
+            [{"role": "system", "content": system_prompt},
+             {"role": "user",   "content": user_content}],
+            model=GROQ_MODEL,
+            temperature=0.2,
+            max_tokens=300,
+            timeout_s=GROQ_TIMEOUT_S,
+            node="goal_explain",
+        )
+        raw = result.text.strip()
         logger.info("goal_explain: LLM OK (%d chars)", len(raw))
         return {**state, "graph_trace": trace, "llm_explanation": raw}
 
-    except httpx.TimeoutException:
-        msg = f"Groq timed out after {GROQ_TIMEOUT_S}s"
-        logger.warning("goal_explain: %s", msg)
-    except httpx.HTTPStatusError as exc:
-        # Log full Groq error body so we know exactly what went wrong
-        try:
-            error_body = exc.response.text
-        except Exception:
-            error_body = "(could not read response body)"
-        msg = f"Groq HTTP {exc.response.status_code}: {error_body}"
+    except LLMConfigError as exc:
+        msg = str(exc)
+        logger.warning("goal_explain: %s — skipping LLM", msg)
+    except LLMError as exc:
+        # str(exc) carries the reason, including the Groq HTTP status and error body
+        msg = str(exc)
         logger.error("goal_explain: %s", msg)
     except Exception as exc:
         msg = f"Groq call failed: {type(exc).__name__}: {exc}"

@@ -1,4 +1,5 @@
 from fastapi import FastAPI, Depends
+import asyncio
 import os
 import uvicorn
 import logging
@@ -25,8 +26,22 @@ from app.routes import insights
 from app.routes import executions
 from app.routes.system import router as system_router
 from app.routes import plans
+from app.core.redis import close_redis
+from app.observability.metrics import (
+    install_llm_metrics,
+    metrics_middleware,
+    router as metrics_router,
+)
+from app.llm.gateway import add_span_hook
+from app.observability.tracing import TracingMiddleware, shutdown_tracing, start_llm_generation
+from app.observability.request_id import (
+    HEADER_NAME as REQUEST_ID_HEADER,
+    LOG_FORMAT,
+    RequestIdMiddleware,
+    install_request_id_logging,
+)
 
-app = FastAPI(title="VaultAI V2")  # redirect_slashes=True (default) — handles /expenses → /expenses/ automatically
+app =FastAPI(title="VaultAI V2")  # redirect_slashes=True (default) — handles /expenses → /expenses/ automatically
 
 # ── Middleware (order matters: added last = runs first) ───────────────────────
 
@@ -45,6 +60,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=[REQUEST_ID_HEADER],   # lets browser JS read X-Request-ID from API responses
 )
 
 # ── Exception handlers ────────────────────────────────────────────────────────
@@ -54,6 +70,22 @@ app.add_exception_handler(Exception, generic_exception_handler)
 
 # ── HTTP middleware ───────────────────────────────────────────────────────────
 app.middleware("http")(log_requests)
+app.middleware("http")(metrics_middleware)   # added after log_requests -> runs first (outermost)
+
+# 3. Langfuse request trace — only for /plans, /insights, /executions, /rag, and only when
+#    Langfuse keys are configured. Must sit BELOW RequestIdMiddleware (added before it) so the
+#    trace can record the request id.
+app.add_middleware(TracingMiddleware)
+
+# 4. Request IDs — added last, so it is the outermost layer: even CORS preflights and
+#    rejected requests get an id, and every log line below it can print it.
+app.add_middleware(RequestIdMiddleware)
+
+# ── LLM metrics: the gateway calls this after every Groq request ──────────────
+install_llm_metrics()
+
+# ── LLM tracing: Langfuse generation per Groq call (does nothing without keys) ────
+add_span_hook(start_llm_generation)
 
 # ── Routers ───────────────────────────────────────────────────────────────────
 app.include_router(auth.router)
@@ -63,11 +95,13 @@ app.include_router(executions.router)
 app.include_router(system_router)
 app.include_router(plans.router)
 app.include_router(rag.router)
+app.include_router(metrics_router)   # GET /metrics (off unless METRICS_TOKEN is set)
 
 # ── Logging ───────────────────────────────────────────────────────────────────
+install_request_id_logging()   # every log record gets .request_id (must run before the first log line)
 logging.basicConfig(
     level=logging.INFO,
-    format="%(asctime)s | %(levelname)s | %(message)s",
+    format=LOG_FORMAT,         # "time | LEVEL | request-id | message"
 )
 
 # ── Startup ───────────────────────────────────────────────────────────────────
@@ -78,6 +112,11 @@ async def startup_event():
         print("Qdrant connected")
     except Exception as e:
         print("Qdrant unavailable — RAG disabled:", e)
+
+@app.on_event("shutdown")
+async def shutdown_event():
+    await close_redis()
+    await asyncio.to_thread(shutdown_tracing)   # flushes buffered traces; blocking, so off the event loop
 
 # ── Routes ────────────────────────────────────────────────────────────────────
 @app.get("/")

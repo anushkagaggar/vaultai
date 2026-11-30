@@ -1,139 +1,59 @@
-import os
-import httpx
-import json
+"""
+Backwards-compatible helpers on top of app.llm.gateway.
+
+`generate_explanation` and `generate_explanation_stream` keep their old signatures so
+orchestrator/runner.py and services/insight_service.py need no changes. All HTTP, retry,
+error and observability logic now lives in app/llm/gateway.py: new code should call
+`gateway.chat()` directly.
+
+Error behaviour: failures raise LLMError subclasses (see gateway.py). A missing API key is
+an LLMConfigError, which is still a ValueError as before. Everything is an Exception, so
+existing `except Exception` handlers keep working.
+"""
+
+from __future__ import annotations
+
 from typing import AsyncIterator
 
-# ✅ Configuration
-GROQ_API_KEY = os.getenv("GROQ_API_KEY")
-GROQ_BASE_URL = "https://api.groq.com/openai/v1"
+from app.llm.gateway import DEFAULT_MODEL, GROQ_BASE_URL, chat, chat_stream  # noqa: F401  (GROQ_BASE_URL re-exported)
 
-# ─────────────────────────────────────────────────────────────────────────────
-# Main Generation Function
-# ─────────────────────────────────────────────────────────────────────────────
-
-async def generate_explanation(prompt: str, model: str = "llama-3.1-8b-instant") -> str:
-    """
-    Generate explanation using Groq API (free tier).
-    
-    Available models:
-    - llama-3.1-8b-instant (fast, balanced)
-    - llama-3.1-70b-versatile (best quality)
-    - mixtral-8x7b-32768 (long context)
-    """
-    
-    if not GROQ_API_KEY:
-        raise ValueError("GROQ_API_KEY not set in environment variables")
-    
-    url = f"{GROQ_BASE_URL}/chat/completions"
-    
-    print(f"🔍 Calling Groq with model: {model}")
-    
-    headers = {
-        "Authorization": f"Bearer {GROQ_API_KEY}",
-        "Content-Type": "application/json",
-    }
-    
-    payload = {
-        "model": model,
-        "messages": [{"role": "user", "content": prompt}],
-        "temperature": 0.7,
-        "max_tokens": 1000
-    }
-    
-    async with httpx.AsyncClient(timeout=120.0, follow_redirects=True) as client:
-        try:
-            print(f"📡 Sending request to Groq...")
-            response = await client.post(url, json=payload, headers=headers)
-            
-            print(f"📥 Response status: {response.status_code}")
-            
-            response.raise_for_status()
-            
-            data = response.json()
-            result = data["choices"][0]["message"]["content"]
-            
-            print(f"✅ Generated {len(result)} characters")
-            return result
-            
-        except httpx.HTTPStatusError as e:
-            print(f"❌ HTTP error: {e.response.status_code}")
-            print(f"❌ Response: {e.response.text}")
-            raise Exception(f"Groq API error: {e.response.status_code} - {e.response.text}")
-        except Exception as e:
-            print(f"❌ Unexpected error: {type(e).__name__}: {e}")
-            raise Exception(f"Failed to generate explanation: {str(e)}")
+# The insight pipeline writes longer text than the plan explanations, so it keeps the
+# generous limits it always had.
+_INSIGHT_TEMPERATURE = 0.7
+_INSIGHT_MAX_TOKENS = 1000
+_INSIGHT_TIMEOUT_S = 120.0
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# Optional: Streaming Function (for future use)
-# ─────────────────────────────────────────────────────────────────────────────
+async def generate_explanation(prompt: str, model: str = DEFAULT_MODEL) -> str:
+    """Generate an insight explanation from a single user prompt and return the text."""
+    result = await chat(
+        [{"role": "user", "content": prompt}],
+        model=model,
+        temperature=_INSIGHT_TEMPERATURE,
+        max_tokens=_INSIGHT_MAX_TOKENS,
+        timeout_s=_INSIGHT_TIMEOUT_S,
+        node="insight_explanation",
+    )
+    return result.text
+
 
 async def generate_explanation_stream(
-    prompt: str, 
-    model: str = "llama-3.1-8b-instant"
+    prompt: str,
+    model: str = DEFAULT_MODEL,
 ) -> AsyncIterator[str]:
     """
-    Generate explanation with streaming using Groq API.
-    Yields chunks of text as they arrive.
-    
-    Args:
-        prompt: The prompt to send to the model
-        model: Model name (default: llama-3.1-8b-instant)
-    
-    Yields:
-        Text chunks as they are generated
-    
+    Stream an explanation, yielding text chunks as they arrive.
+
     Usage:
         async for chunk in generate_explanation_stream(prompt):
             print(chunk, end="", flush=True)
     """
-    
-    if not GROQ_API_KEY:
-        raise ValueError("GROQ_API_KEY not set")
-    
-    url = f"{GROQ_BASE_URL}/chat/completions"
-    
-    headers = {
-        "Authorization": f"Bearer {GROQ_API_KEY}",
-        "Content-Type": "application/json",
-    }
-    
-    payload = {
-        "model": model,
-        "messages": [{"role": "user", "content": prompt}],
-        "temperature": 0.7,
-        "max_tokens": 1000,
-        "stream": True  # ✅ Enable streaming
-    }
-    
-    async with httpx.AsyncClient(timeout=120.0, follow_redirects=True) as client:
-        try:
-            async with client.stream("POST", url, json=payload, headers=headers) as response:
-                response.raise_for_status()
-                
-                async for line in response.aiter_lines():
-                    # Groq uses Server-Sent Events (SSE) format
-                    if line.startswith("data: "):
-                        chunk = line[6:]  # Remove "data: " prefix
-                        
-                        # Check for stream end
-                        if chunk.strip() == "[DONE]":
-                            break
-                        
-                        try:
-                            data = json.loads(chunk)
-                            
-                            # Extract content from delta
-                            if "choices" in data and len(data["choices"]) > 0:
-                                delta = data["choices"][0].get("delta", {})
-                                if "content" in delta:
-                                    yield delta["content"]
-                                    
-                        except json.JSONDecodeError:
-                            # Skip malformed JSON lines
-                            continue
-                            
-        except httpx.HTTPStatusError as e:
-            raise Exception(f"Groq streaming error: {e.response.status_code} - {e.response.text}")
-        except Exception as e:
-            raise Exception(f"Streaming failed: {str(e)}")
+    async for chunk in chat_stream(
+        [{"role": "user", "content": prompt}],
+        model=model,
+        temperature=_INSIGHT_TEMPERATURE,
+        max_tokens=_INSIGHT_MAX_TOKENS,
+        timeout_s=_INSIGHT_TIMEOUT_S,
+        node="insight_explanation_stream",
+    ):
+        yield chunk

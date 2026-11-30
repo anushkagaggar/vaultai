@@ -8,18 +8,20 @@ app_file: app.py
 pinned: false
 ---
 
-# VaultAI V3 🔐
+# VaultAI V4 🔐
 
 **Intelligent Financial Strategy Platform — Plan, Invest, Simulate**
 
-> V3 is live. V2 docs are preserved below for reference.
+> V4 is live. It adds the operations layer (metrics, tracing, Redis, request IDs, one LLM gateway) underneath the V3 product. V3 and V2 docs are preserved below.
 
 ## 📋 Table of Contents
 
 - [Overview](#overview)
+- [What's New in V4](#whats-new-in-v4)
+- [Operations & Observability (V4)](#operations--observability-v4)
 - [What's New in V3](#whats-new-in-v3)
 - [V3 Architecture](#v3-architecture)
-- [V3 Tech Stack](#v3-tech-stack)
+- [Tech Stack (V4)](#tech-stack-v4)
 - [V3 Project Structure](#v3-project-structure)
 - [V3 API Reference](#v3-api-reference)
 - [V3 Features](#v3-features)
@@ -42,6 +44,83 @@ pinned: false
 | V1 — Secure Ledger | [`v1.0.0`](https://github.com/anushkagaggar/vaultai/releases/tag/v1.0.0) | CRUD + auth |
 | V2 — Insight Engine | [`v2.0.0`](https://github.com/anushkagaggar/vaultai/releases/tag/v2.0.0) | Descriptive analytics + validation |
 | V3 — Strategy Lab | [`v3.0.0`](https://github.com/anushkagaggar/vaultai/releases/tag/v3.0.0) | Prescriptive planning + agent graph |
+| V4 — Ops Foundation | [`v4.0.0`](https://github.com/anushkagaggar/vaultai/releases/tag/v4.0.0) | LLM gateway, metrics, tracing, Redis, request IDs |
+
+---
+
+## 🧰 What's New in V4
+
+V4 does not change what the product does for the user. It makes the backend measurable, resilient and debuggable, which the next versions (bill scanner, voice, evals, ML) build on.
+
+- **One LLM gateway** (`app/llm/gateway.py`). Every Groq call goes through a single async `chat()`: per-attempt timeout, retries with backoff on 429/5xx/connection errors (honouring `Retry-After`), typed errors (`LLMTimeoutError`, `LLMHTTPError`, …), detection of empty completions, one log line per call, and observer / span hooks for metrics and tracing. The model is configured by environment variable, not code.
+- **Prometheus metrics** at `GET /metrics`: HTTP requests and latency by route template, LLM calls / latency / tokens / retries / finish reasons by node and model, cache hit ratio, rate-limit blocks, Redis errors. The endpoint is **off unless `METRICS_TOKEN` is set**, then requires `Authorization: Bearer <token>`.
+- **Optional Redis**: per-IP, per-route rate limiting and the market-data cache. With no `REDIS_URL`, or if Redis goes down, both fall back to in-process memory, so the app never depends on it.
+- **Request IDs**: every response carries `X-Request-ID`, every log line prints it, and 500 responses include it, so one request can be followed through logs and traces.
+- **Langfuse tracing**: request → LangGraph node → LLM generation, with prompts redacted before they leave the process. No-op without keys.
+- **Local ops stack**: Docker Compose for Redis, Prometheus and Grafana (MLflow behind a profile), with a provisioned Grafana dashboard.
+- **Housekeeping**: upload filenames sanitised against path traversal, a single source for the expense categories, a database `CHECK (amount > 0)` on expenses (Alembic), `Retry-After` / `WWW-Authenticate` headers preserved in error responses.
+
+---
+
+## 🛰️ Operations & Observability (V4)
+
+| Concern | Tool | Where it runs |
+|---|---|---|
+| Metrics | `prometheus-client` → Prometheus → Grafana | local Compose stack |
+| Traces & LLM calls | Langfuse (Cloud) | local and production |
+| Cache / rate limits | Redis (optional) | local Compose; production uses in-memory fallback |
+| Request correlation | `X-Request-ID` + log format | everywhere |
+
+> The production Space is a single free container, so it cannot run Prometheus or Redis next to the API. In production, observability is Langfuse plus the Space logs. Prometheus and Grafana are for local development.
+
+### Run the stack locally
+
+```bash
+# 1. backend/.env  (never commit this file)
+METRICS_TOKEN=<random string>
+REDIS_URL=redis://127.0.0.1:6379/0        # 127.0.0.1, not "localhost": on Windows "localhost" can resolve to IPv6 and time out
+
+# 2. Prometheus reads the same token from a git-ignored file
+mkdir ops/secrets
+#    put exactly the METRICS_TOKEN value in ops/secrets/metrics_token (no trailing newline)
+
+# 3. Start the stack
+cd ops
+docker compose up -d                       # redis, prometheus, grafana
+docker compose --profile mlflow up -d      # ...plus MLflow (used from V7)
+
+# 4. Start the API on the host
+cd ../backend
+uvicorn app.main:app --port 8000
+```
+
+| Service | URL |
+|---|---|
+| Grafana (dashboard **VaultAI → VaultAI Overview**) | http://localhost:3001 (`admin` / `admin` unless `GRAFANA_ADMIN_PASSWORD` is set in `ops/.env`) |
+| Prometheus (Status → Targets shows the API as UP) | http://localhost:9090 |
+| MLflow (profile `mlflow`) | http://localhost:5000 |
+
+If the API target shows DOWN with `connection refused`, start uvicorn with `--host 0.0.0.0` so Docker can reach it.
+
+### Tracing with Langfuse
+
+Set `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_BASE_URL` (EU `https://cloud.langfuse.com`, US `https://us.cloud.langfuse.com`), then check the keys with:
+
+```bash
+cd backend
+python -m app.observability.tracing        # prints "credentials OK"
+```
+
+Only `/plans`, `/insights`, `/executions` and `/rag` are traced. Prompts and answers are redacted first (emails, phone numbers, card / account / PAN / IFSC numbers, API keys, tokens); the graph state and user ids are never sent, and users appear only as a keyed hash. Set `LANGFUSE_CAPTURE_CONTENT=false` to send timings and sizes only.
+
+### Tests
+
+```bash
+cd backend
+pytest -q
+```
+
+Tests never touch real Redis, Langfuse or Groq: the suite clears `REDIS_URL` and the Langfuse keys, uses `fakeredis`, and mocks HTTP with `httpx.MockTransport`.
 
 ---
 
@@ -64,7 +143,7 @@ pinned: false
 #### 3️⃣ **Investment Allocation Agent**
 - Risk-profile → allocation template: `conservative (20/60/20)`, `moderate (50/30/20)`, `aggressive (75/15/10)`
 - Equity / Debt / Liquid split with per-bucket INR amounts
-- LLM-generated narration via Groq (`llama-3.1-8b-instant`) — guardrailed: never receives raw price data
+- LLM-generated narration via Groq (model set by `LLM_DEFAULT_MODEL`; production uses `openai/gpt-oss-20b`) — guardrailed: never receives raw price data
 - External data freshness tracking (`live / cached / fallback`)
 
 #### 4️⃣ **Goal Planning Agent**
@@ -185,7 +264,7 @@ POST /plans/chat { message: "...", income_monthly: 80000 }
 
 ---
 
-## 🛠️ V3 Tech Stack
+## 🛠️ Tech Stack (V4)
 
 ### Frontend
 - **Framework:** Next.js 16.1.6 (App Router)
@@ -205,13 +284,20 @@ POST /plans/chat { message: "...", income_monthly: 80000 }
 - **Deployment:** Hugging Face Spaces (Docker)
 
 ### AI & Planning
-- **LLM Provider:** Groq API (`llama-3.1-8b-instant`), called over its OpenAI-compatible REST endpoint with `httpx` (no Groq SDK)
+- **LLM Provider:** Groq API, called over its OpenAI-compatible REST endpoint with `httpx` (no Groq SDK) through the V4 gateway. Production model: `openai/gpt-oss-20b` with `LLM_REASONING_EFFORT=low` (a reasoning model: hidden reasoning tokens count against `max_tokens`, so effort must stay low for short answers)
 - **Agent Framework:** LangGraph (`StateGraph` + in-memory `MemorySaver` checkpointer)
 - **Optimiser:** `scipy.optimize.linprog` + NumPy / linear programming (budget)
 - **Market Data:** FRED API via `httpx`, with cached and hard-coded fallback rates
 - **Vector DB:** Qdrant Cloud (carried from V2)
 - **Embeddings:** Sentence Transformers `all-MiniLM-L6-v2`, 384-dim (carried from V2)
 - **Document Parsing:** `pypdf` (carried from V2)
+
+### Operations (V4)
+- **Metrics:** `prometheus-client` (exposition at `/metrics`), Prometheus, Grafana (provisioned dashboard)
+- **Tracing:** Langfuse Python SDK v5 (OpenTelemetry-based), with our own redaction layer
+- **Cache / rate limiting:** Redis via `redis-py` asyncio (optional, with in-memory fallback); `fakeredis` in tests
+- **Local stack:** Docker Compose (`ops/`): Redis, Prometheus, Grafana, MLflow (profile)
+- **Logging:** standard `logging` with a request-id context variable in every record
 
 ### Infrastructure
 - **Frontend:** https://vaultai-frontend.vercel.app/
@@ -225,7 +311,13 @@ POST /plans/chat { message: "...", income_monthly: 80000 }
 
 ```
 vaultai/
-├── app/                                # FastAPI backend
+├── ops/                                # ⭐ V4: local Docker Compose stack
+│   ├── docker-compose.yml              #   redis, prometheus, grafana, mlflow (profile)
+│   ├── prometheus.yml                  #   scrape config for the API's /metrics
+│   ├── grafana/                        #   provisioned data source + "VaultAI Overview" dashboard
+│   └── README.md
+│
+├── app/                                # FastAPI backend (actually lives in backend/app/; tests in backend/tests/)
 │   ├── main.py                         # App factory, CORS, middleware
 │   ├── config.py                       # Environment config
 │   ├── database.py                     # Async DB session
@@ -270,10 +362,24 @@ vaultai/
 │   │
 │   ├── middleware/
 │   │   ├── auth.py                     # JWT verification
-│   │   └── errors.py
+│   │   ├── errors.py                   # Error handlers (keep Retry-After, add request_id to 500s)
+│   │   ├── logging.py                  # Per-request log line
+│   │   └── ratelimit.py                # ⭐ V4: per-IP/route limiter (Redis, memory fallback)
+│   │
+│   ├── core/                           # ⭐ V4: shared building blocks
+│   │   ├── redis.py                    #   optional Redis client + outage cooldown
+│   │   ├── cache.py                    #   JSON cache (Redis, memory fallback)
+│   │   ├── categories.py               #   single source of expense categories
+│   │   └── files.py                    #   safe upload filenames / paths
+│   │
+│   ├── observability/                  # ⭐ V4
+│   │   ├── metrics.py                  #   Prometheus metrics + /metrics route
+│   │   ├── request_id.py               #   X-Request-ID middleware + log hook
+│   │   └── tracing.py                  #   Langfuse tracing + redaction
 │   │
 │   └── llm/
-│       └── client.py                   # Groq LLM client
+│       ├── gateway.py                  # ⭐ V4: the one place that calls Groq
+│       └── client.py                   # Thin wrappers used by the insight pipeline
 │
 ├── vaultai-frontend/                   # Next.js frontend
 │   ├── app/
@@ -315,8 +421,8 @@ vaultai/
 │       └── types/
 │           └── plans.ts                # TypeScript plan types
 │
-├── alembic/                            # DB migrations
-├── requirements.txt
+├── alembic/                            # DB migrations (in backend/)
+├── requirements.txt                    # (in backend/)
 ├── Dockerfile
 └── README.md
 ```
@@ -489,14 +595,35 @@ coverage_ratio, payoff_schedule[]
 
 ### Environment Variables
 
-#### Backend (Hugging Face Spaces → Settings → Variables)
+#### Backend (Hugging Face Spaces → Settings → Variables and secrets)
 ```env
+# Required
 DATABASE_URL=postgresql+asyncpg://...
+SYNC_DATABASE_URL=postgresql://...        # used by Alembic
 SECRET_KEY=your-secret-key
+ENV=production
 GROQ_API_KEY=gsk_...
 QDRANT_HOST=https://...qdrant.io
 QDRANT_API_KEY=your-qdrant-key
+
+# LLM (V4). The code default model has been retired by Groq, so set both.
+LLM_DEFAULT_MODEL=openai/gpt-oss-20b
+LLM_REASONING_EFFORT=low                  # low | medium | high; only for reasoning models
+
+# Tracing (V4, optional): keys are SECRETS. Without them tracing is off.
+LANGFUSE_PUBLIC_KEY=pk-lf-...
+LANGFUSE_SECRET_KEY=sk-lf-...
+LANGFUSE_BASE_URL=https://cloud.langfuse.com
+LANGFUSE_TRACING_ENVIRONMENT=production
+LANGFUSE_CAPTURE_CONTENT=true             # false = send no prompt/answer text
+
+# Optional extras
+REDIS_URL=rediss://...                    # leave unset on a single container: in-memory fallback is used
+METRICS_TOKEN=...                         # leave unset to keep /metrics disabled (404)
+FRED_API_KEY=...                          # live market rates; fallback constants without it
 ```
+
+Use **Secrets** (not Variables) for every key, token and password. Variables are visible to anyone who can see the Space settings.
 
 #### Frontend (Vercel → Settings → Environment Variables)
 ```env
@@ -567,6 +694,24 @@ NEXT_PUBLIC_API_URL=http://localhost:8000
 ---
 
 ## 🚧 Challenges & Solutions
+
+### V4 Challenges
+
+#### **A. The LLM model was retired, and the pipeline hid it**
+- **Problem:** Groq shut down `llama-3.1-8b-instant`. Every explain node got a 404, caught the error and returned the deterministic summary, so the app looked healthy while the LLM layer was dead.
+- **Solution:** A single gateway with typed errors and a per-call log line (`status`, `http`, `finish`), the model moved to `LLM_DEFAULT_MODEL`, and LLM outcome / failure-ratio panels in Grafana so a dead model is visible at a glance.
+
+#### **B. A reasoning model returned empty answers that counted as success**
+- **Problem:** `openai/gpt-oss-20b` spends hidden reasoning tokens against `max_tokens`. With 300 tokens it used 246 thinking and returned `""` with `finish_reason=length`, and the pipeline accepted the empty string.
+- **Solution:** The gateway treats an empty completion as an error and logs `finish_reason`. `LLM_REASONING_EFFORT=low` fixes it (`finish=stop`, about 2x token headroom). A `vaultai_llm_finish_total{reason="length"}` metric and a dashboard tile watch for it.
+
+#### **C. Redis "timed out" although it was running**
+- **Problem:** The app gave Redis one second to connect and kept falling back to memory. A plain `ping` worked because it had no timeout.
+- **Solution:** On Windows `localhost` resolved to IPv6 `::1` first while Docker published only IPv4. Using `127.0.0.1` fixed it. The fallback worked exactly as designed, which is why nothing broke and why the `vaultai_redis_degraded` gauge exists.
+
+#### **D. Tracing without leaking financial data**
+- **Problem:** Langfuse's SDK has no way to set timings after a call, so a trace had to start before the request, and prompts contain budget figures.
+- **Solution:** A gateway span hook that opens the generation before the call. Redaction runs before anything enters the SDK (checksum-validated card numbers so lists of amounts survive), graph state is never sent, and tracing is a no-op without keys.
 
 ### V3 Challenges
 
@@ -647,6 +792,7 @@ VaultAI V2 is a deterministic financial intelligence platform transforming raw e
 - **PostgreSQL** (or Neon account)
 - **Qdrant Cloud** account
 - **Groq API** key
+- *Optional:* **Docker Desktop** (local Redis / Prometheus / Grafana), a free **Langfuse** account (tracing)
 
 ### Backend Setup
 
@@ -659,18 +805,26 @@ cd vaultai
 python -m venv venv
 source venv/bin/activate  # Windows: venv\Scripts\activate
 
-# Install dependencies
+# Install dependencies (the backend lives in backend/)
+cd backend
 pip install -r requirements.txt
 
 # Configure environment
-# Create .env with the variables listed in Deployment section
+# Create backend/.env with the variables listed in the Deployment section
+# (at minimum: ENV, SECRET_KEY, DATABASE_URL, SYNC_DATABASE_URL, GROQ_API_KEY,
+#  LLM_DEFAULT_MODEL, LLM_REASONING_EFFORT)
 
 # Run migrations
 alembic upgrade head
 
+# Run the tests
+pytest -q
+
 # Start server
 uvicorn app.main:app --reload --port 8000
 ```
+
+For metrics, Redis and tracing locally, see [Operations & Observability](#operations--observability-v4).
 
 ### Frontend Setup
 

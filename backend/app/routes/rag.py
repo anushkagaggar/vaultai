@@ -9,6 +9,7 @@ from app.models.rag_document import RagDocument
 from app.database import get_db
 from app.rag.indexer import index_document
 from app.rag.retriever import retrieve_context
+from app.core.files import safe_filename, safe_join
 
 import os
 import hashlib
@@ -86,6 +87,10 @@ async def upload_doc(
                 detail=f"Invalid file type. Allowed: PDF, TXT"
             )
         
+        # 0. Never trust the client's file name (blocks "../" path traversal).
+        #    This sanitised name is used for the disk path, the DB row and the response.
+        filename = safe_filename(file.filename)
+
         # 1. Create user dir
         user_dir = os.path.join(UPLOAD_DIR, str(user.id))
         os.makedirs(user_dir, exist_ok=True)
@@ -97,7 +102,7 @@ async def upload_doc(
             raise HTTPException(status_code=400, detail="Empty file")
         
         # 3. Save file
-        path = os.path.join(user_dir, file.filename)
+        path = safe_join(user_dir, filename)
         with open(path, "wb") as f:
             f.write(content)
 
@@ -111,7 +116,7 @@ async def upload_doc(
                 FROM rag_documents
                 WHERE user_id = :uid AND filename = :fn
             """),
-            {"uid": user.id, "fn": file.filename}
+            {"uid": user.id, "fn": filename}
         )
         max_ver = result.scalar() or 0
         version = max_ver + 1
@@ -122,7 +127,7 @@ async def upload_doc(
         # 7. Create DB record
         doc = RagDocument(
             user_id=user.id,
-            filename=file.filename,
+            filename=filename,
             version=version,
             trust_level=trust,
             content_hash=file_hash,
@@ -140,7 +145,7 @@ async def upload_doc(
                 doc_id=doc.id,
                 version=version,
                 trust=trust,
-                filename=file.filename
+                filename=filename
             )
         except Exception as e:
             # If indexing fails, mark document as inactive
@@ -153,7 +158,7 @@ async def upload_doc(
 
         return {
             "id": doc.id,
-            "filename": file.filename,
+            "filename": filename,
             "version": version,
             "trust_level": trust,
             "chunks_indexed": chunks,
@@ -247,9 +252,12 @@ async def get_document_status(
     if not doc:
         raise HTTPException(status_code=404, detail="Document not found")
     
-    # Check if file exists on disk
+    # Check if file exists on disk (path is confined to the user's folder)
     user_dir = os.path.join(UPLOAD_DIR, str(user.id))
-    file_path = os.path.join(user_dir, doc.filename)
+    try:
+        file_path = safe_join(user_dir, doc.filename)
+    except ValueError:
+        file_path = ""
     file_exists = os.path.exists(file_path)
     
     # Determine status
@@ -297,9 +305,12 @@ async def delete_document(
     if not doc:
         raise HTTPException(status_code=404, detail="Document not found")
     
-    # Delete file from disk
+    # Delete file from disk (path is confined to the user's folder)
     user_dir = os.path.join(UPLOAD_DIR, str(user.id))
-    file_path = os.path.join(user_dir, doc.filename)
+    try:
+        file_path = safe_join(user_dir, doc.filename)
+    except ValueError:
+        file_path = ""
     
     if os.path.exists(file_path):
         try:
