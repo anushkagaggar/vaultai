@@ -1,14 +1,40 @@
 name: Sync to Hugging Face hub
-on: [push]
+
+# Deploys the backend to the Space https://huggingface.co/spaces/gaggaranushka/VAULT
+# on every push to main (or by hand from the Actions tab).
+#
+# The Space only needs the Dockerfile, the README (its metadata header) and backend/.
+# So we push a fresh, single-commit SNAPSHOT of just those, never this repository's history.
+# That keeps frontend files and any old binary out of the Space (Hugging Face rejects
+# plain-git binary files) and means nothing in our git history can ever be copied there.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
 jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
-        with:
-          fetch-depth: 0
-      - name: Push to hub
+      - uses: actions/checkout@v4
+
+      - name: Push a snapshot to the Space
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
-        # Target Space: https://huggingface.co/spaces/gaggaranushka/VAULT
-        run: git push --force https://gaggaranushka:$HF_TOKEN@huggingface.co/spaces/gaggaranushka/VAULT main
+        run: |
+          set -euo pipefail
+
+          mkdir /tmp/space
+          cp -r Dockerfile README.md backend /tmp/space/
+
+          # Never ship local scratch data or uploaded documents, even if they were ever tracked.
+          rm -rf /tmp/space/backend/uploads
+          find /tmp/space -name '*.db' -delete
+
+          cd /tmp/space
+          git init -q -b main
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Deploy ${GITHUB_SHA}"
+          git push --force "https://gaggaranushka:${HF_TOKEN}@huggingface.co/spaces/gaggaranushka/VAULT" main

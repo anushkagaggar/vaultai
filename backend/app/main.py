@@ -41,7 +41,7 @@ from app.observability.request_id import (
     install_request_id_logging,
 )
 
-app =FastAPI(title="VaultAI V2")  # redirect_slashes=True (default) — handles /expenses → /expenses/ automatically
+app = FastAPI(title="VaultAI")  # redirect_slashes=True (default) — handles /expenses → /expenses/ automatically
 
 # ── Middleware (order matters: added last = runs first) ───────────────────────
 
@@ -121,7 +121,7 @@ async def shutdown_event():
 # ── Routes ────────────────────────────────────────────────────────────────────
 @app.get("/")
 def root():
-    return {"status": "VaultAI V2 API Running"}
+    return {"status": "VaultAI API Running"}
 
 @app.get("/health")
 def health():
