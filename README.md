@@ -606,9 +606,9 @@ GROQ_API_KEY=gsk_...
 QDRANT_HOST=https://...qdrant.io
 QDRANT_API_KEY=your-qdrant-key
 
-# LLM (V4). The code default model has been retired by Groq, so set both.
-LLM_DEFAULT_MODEL=openai/gpt-oss-20b
-LLM_REASONING_EFFORT=low                  # low | medium | high; only for reasoning models
+# LLM (V4). Both are optional: these are the defaults.
+LLM_DEFAULT_MODEL=openai/gpt-oss-20b      # any Groq chat model id
+LLM_REASONING_EFFORT=low                  # low | medium | high. Sent automatically as "low" for gpt-oss models; never sent to other models unless set
 
 # Tracing (V4, optional): keys are SECRETS. Without them tracing is off.
 LANGFUSE_PUBLIC_KEY=pk-lf-...
@@ -811,8 +811,7 @@ pip install -r requirements.txt
 
 # Configure environment
 # Create backend/.env with the variables listed in the Deployment section
-# (at minimum: ENV, SECRET_KEY, DATABASE_URL, SYNC_DATABASE_URL, GROQ_API_KEY,
-#  LLM_DEFAULT_MODEL, LLM_REASONING_EFFORT)
+# (at minimum: ENV, SECRET_KEY, DATABASE_URL, SYNC_DATABASE_URL, GROQ_API_KEY)
 
 # Run migrations
 alembic upgrade head

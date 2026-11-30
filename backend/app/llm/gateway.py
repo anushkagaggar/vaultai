@@ -72,12 +72,25 @@ GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 CHAT_COMPLETIONS_URL = f"{GROQ_BASE_URL}/chat/completions"
 
 # Override with LLM_DEFAULT_MODEL in the environment to try another model without a code change.
-DEFAULT_MODEL = os.getenv("LLM_DEFAULT_MODEL", "llama-3.1-8b-instant")
+# (The old default, llama-3.1-8b-instant, was shut down by Groq on 2026-08-16.)
+DEFAULT_MODEL = os.getenv("LLM_DEFAULT_MODEL") or "openai/gpt-oss-20b"
 
 # Reasoning models (e.g. openai/gpt-oss-20b) think silently before answering, and that thinking
 # can use up max_tokens so the visible answer comes back empty. LLM_REASONING_EFFORT=low|medium|high
-# limits it. Leave it unset for non-reasoning models: they reject the parameter.
+# limits it. For other models leave it unset: they reject the parameter.
 _DEFAULT_REASONING_EFFORT = os.getenv("LLM_REASONING_EFFORT") or None
+
+# Models that need an effort setting to answer within a small max_tokens. For these we send
+# "low" automatically unless the caller or LLM_REASONING_EFFORT says otherwise.
+_REASONING_MODEL_PREFIXES = ("openai/gpt-oss",)
+
+
+def _effective_effort(model: str, explicit: Optional[str] = None) -> Optional[str]:
+    """The reasoning_effort to send: explicit > LLM_REASONING_EFFORT > 'low' for gpt-oss > nothing."""
+    effort = explicit or _DEFAULT_REASONING_EFFORT
+    if effort:
+        return effort
+    return "low" if model.startswith(_REASONING_MODEL_PREFIXES) else None
 
 DEFAULT_TIMEOUT_S = 15.0
 DEFAULT_MAX_RETRIES = 2          # retries after the first attempt, so at most 3 attempts
@@ -283,7 +296,7 @@ def _build_payload(
         "temperature": temperature,
         "max_tokens": max_tokens,
     }
-    effort = reasoning_effort or _DEFAULT_REASONING_EFFORT
+    effort = _effective_effort(model, reasoning_effort)
     if effort:
         payload["reasoning_effort"] = effort
     if json_mode:
@@ -452,7 +465,7 @@ async def chat(
         "temperature": temperature,
         "max_tokens": max_tokens,
         "json_mode": json_mode,
-        "reasoning_effort": reasoning_effort or _DEFAULT_REASONING_EFFORT,
+        "reasoning_effort": _effective_effort(model, reasoning_effort),
     }
 
     try:

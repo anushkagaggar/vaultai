@@ -122,16 +122,46 @@ async def test_reasoning_effort_is_sent_when_given_and_defaults_from_the_environ
         return _ok()
 
     async with _http(handler) as http:
-        await gateway.chat(MESSAGES, client=http)                              # nothing set
-        await gateway.chat(MESSAGES, reasoning_effort="low", client=http)      # explicit
+        await gateway.chat(MESSAGES, model="m1", client=http)                              # nothing set
+        await gateway.chat(MESSAGES, model="m1", reasoning_effort="low", client=http)      # explicit
         monkeypatch.setattr(gateway, "_DEFAULT_REASONING_EFFORT", "medium")
-        await gateway.chat(MESSAGES, client=http)                              # env default
-        await gateway.chat(MESSAGES, reasoning_effort="high", client=http)     # explicit wins
+        await gateway.chat(MESSAGES, model="m1", client=http)                              # env default
+        await gateway.chat(MESSAGES, model="m1", reasoning_effort="high", client=http)     # explicit wins
 
-    assert "reasoning_effort" not in bodies[0]
+    assert "reasoning_effort" not in bodies[0]          # a non-reasoning model never gets the parameter
     assert bodies[1]["reasoning_effort"] == "low"
     assert bodies[2]["reasoning_effort"] == "medium"
     assert bodies[3]["reasoning_effort"] == "high"
+
+
+async def test_default_model_is_not_the_retired_one():
+    assert gateway.DEFAULT_MODEL != "llama-3.1-8b-instant"
+    assert gateway.DEFAULT_MODEL  # never empty
+
+
+async def test_gpt_oss_models_get_low_effort_automatically(monkeypatch):
+    """Without any env var, a reasoning model must still be told to think briefly."""
+    bodies: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        return _ok()
+
+    async with _http(handler) as http:
+        await gateway.chat(MESSAGES, model="openai/gpt-oss-20b", client=http)                    # auto
+        await gateway.chat(MESSAGES, model="openai/gpt-oss-120b", client=http)                   # auto, other size
+        await gateway.chat(MESSAGES, model="openai/gpt-oss-20b", reasoning_effort="high", client=http)
+        monkeypatch.setattr(gateway, "_DEFAULT_REASONING_EFFORT", "medium")
+        await gateway.chat(MESSAGES, model="openai/gpt-oss-20b", client=http)                    # env beats auto
+        await gateway.chat(MESSAGES, model="llama-3.3-70b-versatile", client=http)               # env applies to all
+
+    assert [b.get("reasoning_effort") for b in bodies] == ["low", "low", "high", "medium", "medium"]
+
+
+async def test_auto_effort_does_not_touch_other_models():
+    assert gateway._effective_effort("llama-3.3-70b-versatile") is None
+    assert gateway._effective_effort("openai/gpt-oss-20b") == "low"
+    assert gateway._effective_effort("openai/gpt-oss-20b", "high") == "high"
 
 
 async def test_empty_completion_is_an_error_and_records_why():
