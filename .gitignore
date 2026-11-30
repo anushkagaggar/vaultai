@@ -16,6 +16,9 @@ venv/
 # Alembic cache
 alembic/versions/__pycache__/
 
+backend/test.db
+
+
 # OS
 .DS_Store
 Thumbs.db
