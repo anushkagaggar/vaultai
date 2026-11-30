@@ -10,5 +10,5 @@ jobs:
       - name: Push to hub
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
-        # ONLY THIS LINE CHANGES: Replaced <USERNAME> and <SPACE>
-        run: git push --force https://gaggaranushka:$HF_TOKEN@huggingface.co/spaces/gaggaranushka/VaultAI main
+        # Target Space: https://huggingface.co/spaces/gaggaranushka/VAULT
+        run: git push --force https://gaggaranushka:$HF_TOKEN@huggingface.co/spaces/gaggaranushka/VAULT main
