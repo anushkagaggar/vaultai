@@ -170,10 +170,52 @@ class LLMCallRecord:
     # Content: observers that export these off-box must redact them first.
     messages: list[dict] = field(default_factory=list)
     output: Optional[str] = None
+    # Request settings (temperature, max_tokens, json_mode, reasoning_effort), for tracing.
+    params: dict = field(default_factory=dict)
+    # Filled by _start_spans(): the "end" callbacks of the span hooks that started a span.
+    span_enders: list = field(default_factory=list, repr=False, compare=False)
 
 
 Observer = Callable[[LLMCallRecord], None]
 _observers: list[Observer] = []
+
+# Span hooks run at BOTH ends of a call (observers only run at the end). A tracer needs the
+# start so that its clock runs around the real call. A hook is a function
+#     starter(record) -> ender | None
+# called before the request is sent; `ender(record)` is called with the finished record.
+SpanStarter = Callable[[LLMCallRecord], Optional[Callable[[LLMCallRecord], None]]]
+_span_starters: list[SpanStarter] = []
+
+
+def add_span_hook(starter: SpanStarter) -> None:
+    """Register a function that may start a span (e.g. a Langfuse generation) per LLM call."""
+    if starter not in _span_starters:
+        _span_starters.append(starter)
+
+
+def remove_span_hook(starter: SpanStarter) -> None:
+    if starter in _span_starters:
+        _span_starters.remove(starter)
+
+
+def _start_spans(record: LLMCallRecord) -> None:
+    for starter in list(_span_starters):
+        try:
+            ender = starter(record)
+        except Exception:                                   # tracing must never break a call
+            logger.warning("LLM span hook %r failed to start", starter, exc_info=True)
+            continue
+        if ender is not None:
+            record.span_enders.append(ender)
+
+
+def _end_spans(record: LLMCallRecord) -> None:
+    for ender in record.span_enders:
+        try:
+            ender(record)
+        except Exception:
+            logger.warning("LLM span hook %r failed to end", ender, exc_info=True)
+    record.span_enders.clear()
 
 
 def add_observer(observer: Observer) -> None:
@@ -202,6 +244,7 @@ def _finish(record: LLMCallRecord, started: float) -> None:
         record.node, record.model, record.status, record.attempts, record.latency_s,
         record.prompt_tokens, record.completion_tokens, record.finish_reason, record.http_status,
     )
+    _end_spans(record)
     _notify(record)
 
 
@@ -405,8 +448,15 @@ async def chat(
 
     started = time.perf_counter()
     record = LLMCallRecord(node=node, model=model, messages=messages)
+    record.params = {
+        "temperature": temperature,
+        "max_tokens": max_tokens,
+        "json_mode": json_mode,
+        "reasoning_effort": reasoning_effort or _DEFAULT_REASONING_EFFORT,
+    }
 
     try:
+        _start_spans(record)
         api_key = _get_api_key()
         payload = _build_payload(
             messages, model, temperature, max_tokens, json_mode, reasoning_effort=reasoning_effort
@@ -472,9 +522,11 @@ async def chat_stream(
 
     started = time.perf_counter()
     record = LLMCallRecord(node=node, model=model, messages=messages, streamed=True, attempts=1)
+    record.params = {"temperature": temperature, "max_tokens": max_tokens, "stream": True}
     parts: list[str] = []
 
     try:
+        _start_spans(record)
         api_key = _get_api_key()
         payload = _build_payload(messages, model, temperature, max_tokens, stream=True)
         headers = _build_headers(api_key)

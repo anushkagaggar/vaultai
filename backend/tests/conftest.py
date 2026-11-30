@@ -41,13 +41,19 @@ def _no_real_redis(monkeypatch):
     """
     from app.core import cache, redis as redis_core
     from app.middleware import ratelimit
+    from app.observability import tracing
 
     monkeypatch.delenv("REDIS_URL", raising=False)
+    # Same for Langfuse: tests must never send traces, even if backend/.env has real keys.
+    monkeypatch.delenv("LANGFUSE_PUBLIC_KEY", raising=False)
+    monkeypatch.delenv("LANGFUSE_SECRET_KEY", raising=False)
     redis_core.reset()
     cache.clear_memory()
     ratelimit.reset()
+    tracing.reset()
     yield
     redis_core.reset()
+    tracing.reset()
 
 
 @pytest_asyncio.fixture(scope="session", autouse=True)

@@ -28,6 +28,7 @@ from langgraph.graph import StateGraph, END
 from langgraph.checkpoint.memory import MemorySaver
 
 from app.agents.router_node import intent_classifier_node
+from app.observability.tracing import traced_node
 from app.agents.State import (
     VaultAIState,
     PlanType,
@@ -302,46 +303,50 @@ def clarify(state: VaultAIState) -> VaultAIState:
 def _build_graph() -> StateGraph:
     builder = StateGraph(VaultAIState)
 
+    def add_node(name: str, fn) -> None:
+        """Register a node wrapped in a tracing span (a no-op unless Langfuse is configured)."""
+        builder.add_node(name, traced_node(name, fn))
+
     # Router
-    builder.add_node("intent_classifier", intent_classifier_node)
+    add_node("intent_classifier", intent_classifier_node)
 
     # COMBINED transition nodes
-    builder.add_node("combined_budget_start", combined_budget_start)
-    builder.add_node("combined_invest_start", combined_invest_start)
-    builder.add_node("combined_goal_start",   combined_goal_start)
+    add_node("combined_budget_start", combined_budget_start)
+    add_node("combined_invest_start", combined_invest_start)
+    add_node("combined_goal_start",   combined_goal_start)
 
     # Budget
-    builder.add_node("budget_load_v2",   budget_load_v2)
-    builder.add_node("budget_optimize",  budget_optimize)
-    builder.add_node("budget_validate",  budget_validate)
-    builder.add_node("budget_explain",   budget_explain)
-    builder.add_node("budget_filter",    budget_filter)
-    builder.add_node("budget_fallback",  budget_fallback)
+    add_node("budget_load_v2",   budget_load_v2)
+    add_node("budget_optimize",  budget_optimize)
+    add_node("budget_validate",  budget_validate)
+    add_node("budget_explain",   budget_explain)
+    add_node("budget_filter",    budget_filter)
+    add_node("budget_fallback",  budget_fallback)
 
     # Invest
-    builder.add_node("invest_fetch_data", invest_fetch_data)
-    builder.add_node("invest_allocate",   invest_allocate)
-    builder.add_node("invest_validate",   invest_validate)
-    builder.add_node("invest_explain",    invest_explain)
-    builder.add_node("invest_filter",     invest_filter)
-    builder.add_node("invest_fallback",   invest_fallback)
+    add_node("invest_fetch_data", invest_fetch_data)
+    add_node("invest_allocate",   invest_allocate)
+    add_node("invest_validate",   invest_validate)
+    add_node("invest_explain",    invest_explain)
+    add_node("invest_filter",     invest_filter)
+    add_node("invest_fallback",   invest_fallback)
 
     # Goal
-    builder.add_node("goal_define",    goal_define)
-    builder.add_node("goal_simulate",  goal_simulate)
-    builder.add_node("goal_validate",  goal_validate)
-    builder.add_node("goal_explain",   goal_explain)
-    builder.add_node("goal_filter",    goal_filter)
-    builder.add_node("goal_fallback",  goal_fallback)
+    add_node("goal_define",    goal_define)
+    add_node("goal_simulate",  goal_simulate)
+    add_node("goal_validate",  goal_validate)
+    add_node("goal_explain",   goal_explain)
+    add_node("goal_filter",    goal_filter)
+    add_node("goal_fallback",  goal_fallback)
 
     # Simulate — stubs
-    builder.add_node("sim_run",      sim_run)
-    builder.add_node("sim_validate", sim_validate)
-    builder.add_node("sim_fallback", sim_fallback)
+    add_node("sim_run",      sim_run)
+    add_node("sim_validate", sim_validate)
+    add_node("sim_fallback", sim_fallback)
 
     # Shared
-    builder.add_node("plan_persist", plan_persist)
-    builder.add_node("clarify",      clarify)
+    add_node("plan_persist", plan_persist)
+    add_node("clarify",      clarify)
 
     # ── Edges ─────────────────────────────────────────────────────────────
 

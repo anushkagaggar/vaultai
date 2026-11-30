@@ -51,5 +51,6 @@ sentence-transformers
 torch
 langgraph
 prometheus-client
+langfuse>=5.2,<6
 redis
 fakeredis

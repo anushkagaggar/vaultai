@@ -1,4 +1,5 @@
 from fastapi import FastAPI, Depends
+import asyncio
 import os
 import uvicorn
 import logging
@@ -31,6 +32,8 @@ from app.observability.metrics import (
     metrics_middleware,
     router as metrics_router,
 )
+from app.llm.gateway import add_span_hook
+from app.observability.tracing import TracingMiddleware, shutdown_tracing, start_llm_generation
 from app.observability.request_id import (
     HEADER_NAME as REQUEST_ID_HEADER,
     LOG_FORMAT,
@@ -69,12 +72,20 @@ app.add_exception_handler(Exception, generic_exception_handler)
 app.middleware("http")(log_requests)
 app.middleware("http")(metrics_middleware)   # added after log_requests -> runs first (outermost)
 
-# 3. Request IDs — added last, so it is the outermost layer: even CORS preflights and
+# 3. Langfuse request trace — only for /plans, /insights, /executions, /rag, and only when
+#    Langfuse keys are configured. Must sit BELOW RequestIdMiddleware (added before it) so the
+#    trace can record the request id.
+app.add_middleware(TracingMiddleware)
+
+# 4. Request IDs — added last, so it is the outermost layer: even CORS preflights and
 #    rejected requests get an id, and every log line below it can print it.
 app.add_middleware(RequestIdMiddleware)
 
 # ── LLM metrics: the gateway calls this after every Groq request ──────────────
 install_llm_metrics()
+
+# ── LLM tracing: Langfuse generation per Groq call (does nothing without keys) ────
+add_span_hook(start_llm_generation)
 
 # ── Routers ───────────────────────────────────────────────────────────────────
 app.include_router(auth.router)
@@ -105,6 +116,7 @@ async def startup_event():
 @app.on_event("shutdown")
 async def shutdown_event():
     await close_redis()
+    await asyncio.to_thread(shutdown_tracing)   # flushes buffered traces; blocking, so off the event loop
 
 # ── Routes ────────────────────────────────────────────────────────────────────
 @app.get("/")
