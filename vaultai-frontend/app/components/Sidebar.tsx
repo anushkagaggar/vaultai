@@ -6,6 +6,7 @@ const nav = [
   { href: "/dashboard", label: "Dashboard",    icon: "⊞" },
   { href: "/insights",  label: "Insights",     icon: "✦" },
   { href: "/uploads",   label: "Uploads",      icon: "⬆" },
+  { href: "/bills",     label: "Bills",        icon: "▤" },
   { href: "/runs",      label: "Runs",         icon: "◎" },
   { href: "/strategy",  label: "Strategy Lab", icon: "◈" },
   { href: "/plans",     label: "Plans",        icon: "◷" },
