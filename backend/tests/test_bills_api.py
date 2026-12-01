@@ -1,0 +1,549 @@
+"""V5 bill scanner, part 2: the /bills API (upload, review, confirm, privacy, limits).
+
+The LLM extractor is replaced by a fake and Tesseract is never needed (test PDFs have a text
+layer). The real database layer, auth, rate limiter and background processing all run.
+"""
+from __future__ import annotations
+
+import uuid
+from contextlib import asynccontextmanager
+from datetime import UTC, date, datetime, timedelta
+
+import httpx
+import pytest
+from prometheus_client import REGISTRY
+from sqlalchemy import select
+
+from app.database import get_db
+from app.main import app
+from app.models.bill import BillUpload, CategoryFeedback
+from app.models.expense import Expense
+from app.routes import bills as bills_route
+from app.schemas.bill import ExtractedBill
+from app.services import ocr
+from app.services.bill_extractor import ExtractionFailed, build_draft
+from test_bills_text import make_pdf          # pytest puts tests/ on sys.path, so this is the same module it collects
+
+pytestmark = pytest.mark.asyncio
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+def sample(name: str, **labels) -> float:
+    return REGISTRY.get_sample_value(name, labels) or 0.0
+
+
+def unique_pdf(pages: int = 1) -> bytes:
+    """A PDF with a text layer, different every call (so duplicate detection does not interfere)."""
+    marker = uuid.uuid4().hex
+    lines = [f"Cafe Test {marker}", "Burger 300.00", "Fries 150.00", "TOTAL 450.00 rupees only", "Date 20/11/2026"]
+    return make_pdf([lines] * pages)
+
+
+def good_draft():
+    extracted = ExtractedBill(
+        merchant="Cafe Test", bill_date=date.today(), currency="INR", total=450,
+        items=[{"description": "Burger", "amount": 300, "category": "Food"},
+               {"description": "Fries", "amount": 150, "category": "Food"}],
+    )
+    return build_draft(extracted, date.today(), source="pdf_text")
+
+
+async def extract_ok(text, today=None, *, confidence=None, source=None):
+    return good_draft()
+
+
+@pytest.fixture(autouse=True)
+def _fake_llm_and_no_ocr(monkeypatch):
+    """Default for every test: extraction succeeds, and a text PDF must never trigger OCR."""
+    monkeypatch.setattr(bills_route, "extract_bill", extract_ok)
+
+    def no_ocr(image):
+        raise AssertionError("OCR must not run for PDFs with a text layer")
+
+    monkeypatch.setattr(ocr, "_run_tesseract", no_ocr)
+
+
+@asynccontextmanager
+async def api():
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        yield client
+
+
+@asynccontextmanager
+async def db_session():
+    """A database session from the same override the app uses in tests."""
+    generator = app.dependency_overrides[get_db]()
+    session = await generator.__anext__()
+    try:
+        yield session
+    finally:
+        await generator.aclose()
+
+
+async def new_user(client: httpx.AsyncClient) -> dict:
+    email = f"{uuid.uuid4().hex[:10]}@test.com"
+    response = await client.post("/auth/register", json={"email": email, "password": "Test12345"})
+    assert response.status_code == 200, response.text
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
+async def upload(client, headers, content: bytes, name: str = "bill.pdf", ctype: str = "application/pdf"):
+    return await client.post("/bills/upload", files={"file": (name, content, ctype)}, headers=headers)
+
+
+async def ready_bill(client, headers) -> dict:
+    response = await upload(client, headers, unique_pdf())
+    assert response.status_code == 202, response.text
+    detail = (await client.get(f"/bills/{response.json()['id']}", headers=headers)).json()
+    assert detail["status"] == "ready", detail
+    return detail
+
+
+def confirm_body(**overrides) -> dict:
+    body = {"expenses": [
+        {"amount": 300, "category": "Food", "description": "Burger", "expense_date": "2026-11-20", "predicted_category": "Food"},
+        {"amount": 150, "category": "Food", "description": "Fries", "predicted_category": "Food"},
+    ]}
+    body.update(overrides)
+    return body
+
+
+# ---------------------------------------------------------------------------
+# Auth and upload validation
+# ---------------------------------------------------------------------------
+
+async def test_every_bill_route_requires_login():
+    async with api() as client:
+        responses = [
+            await client.post("/bills/upload", files={"file": ("b.pdf", unique_pdf(), "application/pdf")}),
+            await client.get("/bills"),
+            await client.get("/bills/1"),
+            await client.post("/bills/1/confirm", json=confirm_body()),
+            await client.delete("/bills/1"),
+        ]
+
+    assert all(r.status_code in (401, 403) for r in responses), [r.status_code for r in responses]
+
+
+async def test_empty_file_is_rejected():
+    async with api() as client:
+        headers = await new_user(client)
+        response = await upload(client, headers, b"")
+
+    assert response.status_code == 400 and "empty" in response.json()["detail"]
+
+
+@pytest.mark.parametrize("content, name, ctype", [
+    (b"just some text", "bill.txt", "text/plain"),
+    (b"<html><script>alert(1)</script></html>", "bill.pdf", "application/pdf"),   # lying about its type
+    (b"GIF89a" + b"\x00" * 50, "bill.gif", "image/gif"),
+    (b"MZ" + b"\x00" * 50, "bill.exe", "application/octet-stream"),
+])
+async def test_unsupported_content_is_rejected_by_its_bytes_not_its_label(content, name, ctype):
+    async with api() as client:
+        headers = await new_user(client)
+        response = await upload(client, headers, content, name, ctype)
+
+    assert response.status_code == 415 and "PDF, JPG, PNG or WEBP" in response.json()["detail"]
+
+
+async def test_oversized_files_are_rejected(monkeypatch):
+    monkeypatch.setattr(bills_route, "MAX_UPLOAD_BYTES", 200)
+    async with api() as client:
+        headers = await new_user(client)
+        response = await upload(client, headers, unique_pdf())
+
+    assert response.status_code == 413
+
+
+async def test_unknown_bill_ids_return_404():
+    async with api() as client:
+        headers = await new_user(client)
+        responses = [
+            await client.get("/bills/999999", headers=headers),
+            await client.post("/bills/999999/confirm", json=confirm_body(), headers=headers),
+            await client.delete("/bills/999999", headers=headers),
+        ]
+
+    assert [r.status_code for r in responses] == [404, 404, 404]
+
+
+# ---------------------------------------------------------------------------
+# The happy path
+# ---------------------------------------------------------------------------
+
+async def test_upload_returns_at_once_then_the_draft_becomes_ready():
+    before = sample("vaultai_bills_total", outcome="ready", source="pdf_text")
+    async with api() as client:
+        headers = await new_user(client)
+
+        response = await upload(client, headers, unique_pdf(), name="Cafe receipt.pdf")
+        assert response.status_code == 202
+        started = response.json()
+        assert started["status"] == "processing" and started["draft"] is None and started["duplicate"] is False
+
+        detail = (await client.get(f"/bills/{started['id']}", headers=headers)).json()
+
+    assert detail["status"] == "ready" and detail["error"] is None
+    assert detail["original_filename"] == "Cafe receipt.pdf" and detail["content_type"] == "application/pdf"
+    assert detail["source"] == "pdf_text" and detail["page_count"] == 1
+    draft = detail["draft"]
+    assert draft["merchant"] == "Cafe Test" and draft["total"] == 450
+    assert [(i["description"], i["amount"]) for i in draft["items"]] == [("Burger", 300), ("Fries", 150)]
+    assert sample("vaultai_bills_total", outcome="ready", source="pdf_text") == before + 1
+
+
+async def test_the_uploaded_filename_is_sanitised():
+    async with api() as client:
+        headers = await new_user(client)
+        response = await upload(client, headers, unique_pdf(), name="../../etc/passwd\x00.pdf")
+
+    name = response.json()["original_filename"]
+    assert "/" not in name and "\\" not in name and "\x00" not in name and ".." not in name
+
+
+async def test_the_original_file_is_never_stored():
+    """Only the hash is kept; the bytes live in memory while processing."""
+    async with api() as client:
+        headers = await new_user(client)
+        bill = await ready_bill(client, headers)
+
+    async with db_session() as session:
+        row = await session.get(BillUpload, bill["id"])
+
+    assert len(row.file_hash) == 64
+    columns = {c.name for c in BillUpload.__table__.columns}
+    assert not ({"content", "file", "data", "blob", "path"} & columns)
+
+
+async def test_list_shows_only_my_bills_newest_first():
+    async with api() as client:
+        mine, theirs = await new_user(client), await new_user(client)
+        first = (await upload(client, mine, unique_pdf())).json()["id"]
+        second = (await upload(client, mine, unique_pdf())).json()["id"]
+        await upload(client, theirs, unique_pdf())
+
+        listing = (await client.get("/bills", headers=mine)).json()
+
+    assert [b["id"] for b in listing] == [second, first]
+
+
+# ---------------------------------------------------------------------------
+# Failures are stored, explained, and never leak internals
+# ---------------------------------------------------------------------------
+
+async def test_a_pdf_over_the_page_limit_ends_as_a_friendly_failure():
+    async with api() as client:
+        headers = await new_user(client)
+        started = (await upload(client, headers, unique_pdf(pages=ocr.MAX_PAGES + 1))).json()
+        detail = (await client.get(f"/bills/{started['id']}", headers=headers)).json()
+
+    assert detail["status"] == "failed" and "pages" in detail["error"] and detail["draft"] is None
+
+
+async def test_a_corrupt_pdf_ends_as_a_friendly_failure():
+    async with api() as client:
+        headers = await new_user(client)
+        started = (await upload(client, headers, b"%PDF-1.4 definitely not a real pdf")).json()
+        detail = (await client.get(f"/bills/{started['id']}", headers=headers)).json()
+
+    assert detail["status"] == "failed" and "PDF" in detail["error"]
+
+
+async def test_an_llm_failure_is_reported_and_counted(monkeypatch):
+    async def failing(text, today=None, *, confidence=None, source=None):
+        raise ExtractionFailed("The AI service could not analyse it right now.")
+
+    monkeypatch.setattr(bills_route, "extract_bill", failing)
+    before = sample("vaultai_bills_total", outcome="failed", source="pdf_text")
+    async with api() as client:
+        headers = await new_user(client)
+        started = (await upload(client, headers, unique_pdf())).json()
+        detail = (await client.get(f"/bills/{started['id']}", headers=headers)).json()
+
+    assert detail["status"] == "failed" and "AI service" in detail["error"]
+    assert sample("vaultai_bills_total", outcome="failed", source="pdf_text") == before + 1
+
+
+async def test_unexpected_crashes_never_leak_internal_details(monkeypatch):
+    async def crash(text, today=None, *, confidence=None, source=None):
+        raise RuntimeError("secret internal detail: db password is hunter2")
+
+    monkeypatch.setattr(bills_route, "extract_bill", crash)
+    async with api() as client:
+        headers = await new_user(client)
+        started = (await upload(client, headers, unique_pdf())).json()
+        detail = (await client.get(f"/bills/{started['id']}", headers=headers)).json()
+
+    assert detail["status"] == "failed"
+    assert detail["error"] == bills_route.GENERIC_FAILURE
+    assert "hunter2" not in str(detail)
+
+
+# ---------------------------------------------------------------------------
+# Duplicates
+# ---------------------------------------------------------------------------
+
+async def test_uploading_the_same_bill_again_returns_the_existing_one():
+    content = unique_pdf()
+    async with api() as client:
+        headers = await new_user(client)
+        first = await upload(client, headers, content)
+        again = await upload(client, headers, content, name="renamed.pdf")
+        listing = (await client.get("/bills", headers=headers)).json()
+
+    assert first.status_code == 202 and again.status_code == 200
+    assert again.json()["id"] == first.json()["id"] and again.json()["duplicate"] is True
+    assert len(listing) == 1
+
+
+async def test_a_failed_bill_can_be_retried_by_uploading_it_again(monkeypatch):
+    content = unique_pdf()
+
+    async def failing(text, today=None, *, confidence=None, source=None):
+        raise ExtractionFailed("temporary outage")
+
+    async with api() as client:
+        headers = await new_user(client)
+        monkeypatch.setattr(bills_route, "extract_bill", failing)
+        first = (await upload(client, headers, content)).json()
+        assert (await client.get(f"/bills/{first['id']}", headers=headers)).json()["status"] == "failed"
+
+        monkeypatch.setattr(bills_route, "extract_bill", extract_ok)         # the outage is over
+        retry = await upload(client, headers, content)
+        detail = (await client.get(f"/bills/{retry.json()['id']}", headers=headers)).json()
+        listing = (await client.get("/bills", headers=headers)).json()
+
+    assert retry.status_code == 202 and retry.json()["duplicate"] is False
+    assert detail["status"] == "ready"
+    assert len(listing) == 1                                                 # the failed row was replaced
+
+
+async def test_the_same_file_from_two_users_makes_two_separate_bills():
+    content = unique_pdf()
+    async with api() as client:
+        a, b = await new_user(client), await new_user(client)
+        first = (await upload(client, a, content)).json()
+        second = await upload(client, b, content)
+
+    assert second.status_code == 202 and second.json()["id"] != first["id"]
+
+
+# ---------------------------------------------------------------------------
+# Privacy: other users can never see or touch my bills
+# ---------------------------------------------------------------------------
+
+async def test_other_users_get_404_for_every_action():
+    async with api() as client:
+        owner, intruder = await new_user(client), await new_user(client)
+        bill = await ready_bill(client, owner)
+        bill_url = f"/bills/{bill['id']}"
+
+        responses = [
+            await client.get(bill_url, headers=intruder),
+            await client.post(f"{bill_url}/confirm", json=confirm_body(), headers=intruder),
+            await client.delete(bill_url, headers=intruder),
+        ]
+        still_there = await client.get(bill_url, headers=owner)
+
+    assert [r.status_code for r in responses] == [404, 404, 404]
+    assert still_there.status_code == 200 and still_there.json()["status"] == "ready"
+
+
+# ---------------------------------------------------------------------------
+# Confirm
+# ---------------------------------------------------------------------------
+
+async def test_confirm_creates_the_expenses_and_closes_the_bill():
+    async with api() as client:
+        headers = await new_user(client)
+        bill = await ready_bill(client, headers)
+
+        response = await client.post(f"/bills/{bill['id']}/confirm", json=confirm_body(), headers=headers)
+        expenses = (await client.get("/expenses/", headers=headers)).json()
+        detail = (await client.get(f"/bills/{bill['id']}", headers=headers)).json()
+
+    assert response.status_code == 200 and response.json()["created"] == 2
+    assert sorted(response.json()["expense_ids"]) == sorted(e["id"] for e in expenses)
+
+    by_description = {e["description"]: e for e in expenses}
+    burger = by_description["Burger"]
+    assert burger["amount"] == 300 and burger["category"] == "food"            # stored lower-case, like manual entry
+    assert burger["expense_date"] == "2026-11-20"
+    assert burger["extra_data"] == {"source": "bill", "bill_id": bill["id"], "merchant": "Cafe Test"}
+    assert by_description["Fries"]["expense_date"] == date.today().isoformat()  # no date given -> today
+    assert detail["status"] == "confirmed"
+
+
+async def test_confirm_deletes_the_raw_ocr_text():
+    async with api() as client:
+        headers = await new_user(client)
+        bill = await ready_bill(client, headers)
+        async with db_session() as session:
+            assert (await session.get(BillUpload, bill["id"])).ocr_text                   # present while reviewing
+
+        await client.post(f"/bills/{bill['id']}/confirm", json=confirm_body(), headers=headers)
+
+    async with db_session() as session:
+        assert (await session.get(BillUpload, bill["id"])).ocr_text is None
+
+
+async def test_category_corrections_are_recorded_for_the_future_classifier():
+    body = {"expenses": [
+        {"amount": 300, "category": "Entertainment", "description": "Burger", "predicted_category": "Food"},   # changed
+        {"amount": 150, "category": "FOOD", "description": "Fries", "predicted_category": "food"},             # same, other case
+        {"amount": 20, "category": "Health", "description": "Mint"},                                           # no prediction
+    ]}
+    async with api() as client:
+        headers = await new_user(client)
+        bill = await ready_bill(client, headers)
+        me = (await client.get("/me", headers=headers)).json()["id"]
+        await client.post(f"/bills/{bill['id']}/confirm", json=body, headers=headers)
+
+    async with db_session() as session:
+        rows = (await session.execute(select(CategoryFeedback).where(CategoryFeedback.user_id == me))).scalars().all()
+
+    assert [(r.text, r.predicted, r.final, r.source, r.bill_id) for r in rows] == [
+        ("Burger", "Food", "Entertainment", "bill", bill["id"])
+    ]
+
+
+async def test_confirming_twice_is_refused_and_creates_nothing_extra():
+    async with api() as client:
+        headers = await new_user(client)
+        bill = await ready_bill(client, headers)
+        await client.post(f"/bills/{bill['id']}/confirm", json=confirm_body(), headers=headers)
+
+        second = await client.post(f"/bills/{bill['id']}/confirm", json=confirm_body(), headers=headers)
+        expenses = (await client.get("/expenses/", headers=headers)).json()
+
+    assert second.status_code == 409 and len(expenses) == 2
+
+
+async def test_a_bill_that_is_not_ready_cannot_be_confirmed(monkeypatch):
+    async def failing(text, today=None, *, confidence=None, source=None):
+        raise ExtractionFailed("nope")
+
+    monkeypatch.setattr(bills_route, "extract_bill", failing)
+    async with api() as client:
+        headers = await new_user(client)
+        bill = (await upload(client, headers, unique_pdf())).json()
+
+        response = await client.post(f"/bills/{bill['id']}/confirm", json=confirm_body(), headers=headers)
+        expenses = (await client.get("/expenses/", headers=headers)).json()
+
+    assert response.status_code == 409 and expenses == []
+
+
+@pytest.mark.parametrize("body", [
+    {"expenses": []},
+    {"expenses": [{"amount": 0, "category": "Food"}]},
+    {"expenses": [{"amount": -5, "category": "Food"}]},
+    {"expenses": [{"amount": 10, "category": ""}]},
+    {"expenses": [{"amount": 10, "category": "   "}]},
+    {"expenses": [{"amount": "lots", "category": "Food"}]},
+    {"expenses": [{"amount": 1e12, "category": "Food"}]},
+    {"expenses": [{"amount": 10, "category": "x" * 101}]},
+    {"expenses": [{"amount": 10, "category": "Food"}] * 101},
+    {},
+])
+async def test_invalid_confirm_bodies_are_rejected_and_save_nothing(body):
+    async with api() as client:
+        headers = await new_user(client)
+        bill = await ready_bill(client, headers)
+
+        response = await client.post(f"/bills/{bill['id']}/confirm", json=body, headers=headers)
+        expenses = (await client.get("/expenses/", headers=headers)).json()
+        detail = (await client.get(f"/bills/{bill['id']}", headers=headers)).json()
+
+    assert response.status_code == 422 and expenses == [] and detail["status"] == "ready"
+
+
+async def test_confirm_is_all_or_nothing(monkeypatch):
+    """If saving fails part way, no expense is created and the bill stays ready."""
+    async with api() as client:
+        headers = await new_user(client)
+        bill = await ready_bill(client, headers)
+        me = (await client.get("/me", headers=headers)).json()["id"]
+
+        async def boom(self):
+            raise RuntimeError("database went away")
+
+        with monkeypatch.context() as patch:                       # the patch ends with this block only
+            patch.setattr("sqlalchemy.ext.asyncio.AsyncSession.commit", boom)
+            transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+            async with httpx.AsyncClient(transport=transport, base_url="http://test") as quiet:
+                response = await quiet.post(f"/bills/{bill['id']}/confirm", json=confirm_body(), headers=headers)
+
+        expenses = (await client.get("/expenses/", headers=headers)).json()
+        detail = (await client.get(f"/bills/{bill['id']}", headers=headers)).json()
+
+    assert response.status_code == 500 and expenses == [] and detail["status"] == "ready"
+    async with db_session() as session:
+        leftovers = (await session.execute(select(Expense).where(Expense.user_id == me))).scalars().all()
+    assert leftovers == []
+
+
+# ---------------------------------------------------------------------------
+# Delete
+# ---------------------------------------------------------------------------
+
+async def test_delete_removes_the_bill_but_keeps_confirmed_expenses():
+    async with api() as client:
+        headers = await new_user(client)
+        bill = await ready_bill(client, headers)
+        await client.post(f"/bills/{bill['id']}/confirm", json=confirm_body(), headers=headers)
+
+        deleted = await client.delete(f"/bills/{bill['id']}", headers=headers)
+        gone = await client.get(f"/bills/{bill['id']}", headers=headers)
+        expenses = (await client.get("/expenses/", headers=headers)).json()
+
+    assert deleted.status_code == 204 and gone.status_code == 404
+    assert len(expenses) == 2                                                  # money you recorded stays recorded
+
+
+# ---------------------------------------------------------------------------
+# Stuck processing, rate limiting
+# ---------------------------------------------------------------------------
+
+async def test_a_bill_stuck_in_processing_is_failed_after_two_minutes():
+    async with api() as client:
+        headers = await new_user(client)
+        me = (await client.get("/me", headers=headers)).json()["id"]
+        old = datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=10)
+        fresh = datetime.now(UTC).replace(tzinfo=None) - timedelta(seconds=5)
+        async with db_session() as session:
+            session.add(BillUpload(user_id=me, status="processing", original_filename="old.pdf", file_hash="a" * 64,
+                                   content_type="application/pdf", updated_at=old))
+            session.add(BillUpload(user_id=me, status="processing", original_filename="new.pdf", file_hash="b" * 64,
+                                   content_type="application/pdf", updated_at=fresh))
+            await session.commit()
+
+        listing = {b["original_filename"]: b for b in (await client.get("/bills", headers=headers)).json()}
+
+    assert listing["old.pdf"]["status"] == "failed" and "too long" in listing["old.pdf"]["error"]
+    assert listing["new.pdf"]["status"] == "processing"                         # still within its two minutes
+
+
+async def test_uploads_are_rate_limited_per_user_ip():
+    async with api() as client:
+        headers = await new_user(client)
+        codes = [(await upload(client, headers, unique_pdf())).status_code for _ in range(6)]
+
+    assert codes[:5] == [202] * 5 and codes[5] == 429
+
+
+# ---------------------------------------------------------------------------
+# Schema registration (protects Alembic autogenerate)
+# ---------------------------------------------------------------------------
+
+async def test_every_table_is_registered_so_autogenerate_cannot_propose_dropping_one():
+    import app.models  # noqa: F401  (this is exactly what alembic/env.py imports)
+    from app.models.base import Base
+
+    assert {"users", "expenses", "insights", "insight_executions", "plans", "rag_documents",
+            "bill_uploads", "category_feedback"} <= set(Base.metadata.tables)

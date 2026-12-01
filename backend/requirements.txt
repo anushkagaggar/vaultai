@@ -54,3 +54,6 @@ prometheus-client
 langfuse>=5.2,<6
 redis
 fakeredis
+Pillow
+pytesseract
+pypdfium2

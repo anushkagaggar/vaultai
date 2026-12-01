@@ -88,6 +88,19 @@ LLM_FINISH = Counter(
     ["node", "model", "reason"],
 )
 
+BILLS_PROCESSED = Counter(
+    "vaultai_bills_total",
+    "Uploaded bills finished processing, by outcome (ready, failed) and how the text was read "
+    "(pdf_text, ocr, none when it failed before any text was read).",
+    ["outcome", "source"],
+)
+BILL_PROCESSING_SECONDS = Histogram(
+    "vaultai_bill_processing_seconds",
+    "Time from the end of the upload request to a finished draft (text extraction plus LLM).",
+    ["source"],
+    buckets=(0.5, 1, 2, 4, 8, 15, 30, 60, 120),
+)
+
 CACHE_REQUESTS = Counter(
     "vaultai_cache_total",
     "Cache lookups, by cache name and result (hit or miss).",

@@ -48,7 +48,7 @@ logger = logging.getLogger("vaultai.tracing")
 
 # Only these routes do LLM / graph work. Tracing everything would burn free-tier quota on
 # health checks, logins and expense CRUD.
-TRACED_PREFIXES: tuple[str, ...] = ("/plans", "/insights", "/executions", "/rag")
+TRACED_PREFIXES: tuple[str, ...] = ("/plans", "/insights", "/executions", "/rag", "/bills")
 
 _MAX_TEXT_CHARS = 4000        # per message / answer; keeps trace payloads small
 
