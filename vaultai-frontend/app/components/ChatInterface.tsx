@@ -5,7 +5,11 @@ import {
   Send, Loader2, CheckCircle, AlertCircle,
   BarChart2, TrendingUp, Target, PlusCircle, ChevronRight,
 } from 'lucide-react';
-import { sendChatMessage, createExpense, deleteExpense, ApiError } from '../../lib/backend';
+import { sendChatMessage, deleteExpense, parseExpenseText, ApiError } from '../../lib/backend';
+import type { ExpenseDraft } from '../../lib/backend';
+import { isExpenseMessage, parseExpenseFallback } from '../../lib/expenseIntent';
+import { VoiceButton } from './VoiceButton';
+import { ExpenseConfirmCard } from './ExpenseConfirmCard';
 import { savePlanRef } from '../../app/plans/page';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -140,56 +144,6 @@ function parseMissingFields(detail: string): FieldDef[] {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Expense parser — for "add ₹500 groceries" type messages
-// Only used when message clearly refers to an expense operation
-// ─────────────────────────────────────────────────────────────────────────────
-
-const CATEGORY_MAP: Record<string, string> = {
-  food: 'Food', grocery: 'Food', groceries: 'Food', restaurant: 'Food', eat: 'Food', lunch: 'Food', dinner: 'Food', breakfast: 'Food',
-  transport: 'Transport', cab: 'Transport', uber: 'Transport', ola: 'Transport', auto: 'Transport', bus: 'Transport', train: 'Transport', fuel: 'Transport', petrol: 'Transport',
-  shopping: 'Shopping', clothes: 'Shopping', clothing: 'Shopping', amazon: 'Shopping', flipkart: 'Shopping',
-  utilities: 'Utilities', electricity: 'Utilities', water: 'Utilities', internet: 'Utilities', wifi: 'Utilities', mobile: 'Utilities', recharge: 'Utilities',
-  health: 'Health', medicine: 'Health', doctor: 'Health', hospital: 'Health', pharmacy: 'Health', gym: 'Health',
-  entertainment: 'Entertainment', movie: 'Entertainment', netflix: 'Entertainment', game: 'Entertainment',
-};
-
-function isExpenseMessage(text: string): boolean {
-  const t = text.toLowerCase();
-  const hasAction = t.includes('add') || t.includes('log') || t.includes('record') || t.includes('spent') || t.includes('bought') || t.includes('paid');
-  const hasMoney  = t.includes('₹') || /\brs\.?\b/.test(t) || t.includes('rupee');
-  const noPlan    = !t.includes('budget plan') && !t.includes('invest') && !t.includes('goal plan');
-  return hasAction && hasMoney && noPlan;
-}
-
-function parseExpense(text: string): { amount: number; category: string; description?: string; expense_date?: string } | null {
-  const amountMatch = text.match(/(?:₹|rs\.?\s*)(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*(?:₹|rs\.?|rupees?)/i);
-  if (!amountMatch) return null;
-  const amount = parseFloat(amountMatch[1] ?? amountMatch[2]);
-  if (!amount || amount <= 0) return null;
-
-  const t = text.toLowerCase();
-  let category = 'Other';
-  for (const [kw, cat] of Object.entries(CATEGORY_MAP)) {
-    if (t.includes(kw)) { category = cat; break; }
-  }
-
-  let expense_date: string | undefined;
-  const dm = text.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
-  if (dm) expense_date = `${dm[3]}-${dm[2].padStart(2,'0')}-${dm[1].padStart(2,'0')}`;
-
-  // Extract description: words after the amount that aren't stop/date/amount words
-  const STOP = new Set(['today','yesterday','add','expense','log','record','spent','bought','paid','for','using','via','on','the','a','an','my','i']);
-  const amountIdx = text.search(/[₹]|\brs\.?\s*\d|\d+\s*(?:₹|rs\.?)/i);
-  const afterFull = amountIdx >= 0 ? text.slice(amountIdx) : text;
-  const numEnd    = afterFull.search(/\d/) + (afterFull.match(/\d+(?:\.\d+)?/)?.[0].length ?? 0);
-  const trailing  = afterFull.slice(numEnd).trim();
-  const descWords = trailing.split(/\s+/).filter((w) => w.length > 1 && !STOP.has(w.toLowerCase()) && !/^\d/.test(w) && !/[\/:₹]/.test(w));
-  const description = descWords.length > 0 ? descWords.slice(0, 4).join(' ') : undefined;
-
-  return { amount, category, description, expense_date };
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
 // Message types
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -205,6 +159,7 @@ interface Message {
   status?: 'loading' | 'ok' | 'error' | 'hitl';
   plan?:  PlanResponse;
   hitl?:  HitlState;
+  drafts?: ExpenseDraft[];   // expenses waiting for the user's confirmation
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -400,7 +355,9 @@ export default function ChatInterface() {
   }]);
   const [input,     setInput]     = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const inputRef  = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -503,27 +460,39 @@ export default function ChatInterface() {
     pushMsg({ role: 'user', text });
     const loadingId = pushMsg({ role: 'assistant', text: 'Thinking…', status: 'loading' });
 
-    // Check for expense operations first — clear intent before sending to plan endpoint
+    // Expense messages first: a clear intent, so they never reach the plan endpoint.
+    // The AI reads the sentence into drafts, the user checks them on a card, and only then are they saved.
     if (isExpenseMessage(text)) {
       try {
-        const parsed = parseExpense(text);
-        if (!parsed) {
+        let drafts: ExpenseDraft[] = [];
+        let aiAvailable = true;
+        try {
+          drafts = (await parseExpenseText(text)).drafts;
+        } catch (err: unknown) {
+          const e = err as ApiError;
+          if (e.status === 401) { router.push('/auth'); return; }
+          aiAvailable = false;                          // AI unreachable: fall back to the simple parser
+          const fallback = parseExpenseFallback(text);
+          drafts = fallback ? [fallback] : [];
+        }
+
+        if (drafts.length === 0) {
           patchMsg(loadingId, {
             status: 'error',
-            text:   "Couldn't extract expense details. Try: \"Add ₹500 for Groceries on 25/12/2025\"",
+            text:   aiAvailable
+              ? "I couldn't find an expense in that. Try: \"Spent 450 on groceries yesterday\""
+              : "Couldn't extract expense details. Try: \"Add ₹500 for Groceries on 25/12/2025\"",
           });
-          setIsLoading(false);
           return;
         }
-        await createExpense(parsed);
+
         patchMsg(loadingId, {
-          status: 'ok',
-          text:   `Added ₹${parsed.amount} under **${parsed.category}**${parsed.description ? ` — "${parsed.description}"` : ''}${parsed.expense_date ? ` on ${parsed.expense_date}` : ''}.`,
+          status: undefined,
+          text:   drafts.length === 1
+            ? 'Please check this expense, change anything that is wrong, then save it.'
+            : `I found ${drafts.length} expenses. Please check them, then save.`,
+          drafts,
         });
-      } catch (err: unknown) {
-        const e = err as ApiError;
-        if (e.status === 401) { router.push('/auth'); return; }
-        patchMsg(loadingId, { status: 'error', text: e.detail ?? 'Failed to add expense.' });
       } finally {
         setIsLoading(false);
       }
@@ -613,6 +582,17 @@ export default function ChatInterface() {
               {/* Plan card */}
               {msg.plan && <PlanCard plan={msg.plan} />}
 
+              {/* Expenses waiting for confirmation */}
+              {msg.drafts && (
+                <ExpenseConfirmCard
+                  key={msg.id}
+                  drafts={msg.drafts}
+                  onDone={(summary) => patchMsg(msg.id, { drafts: undefined, status: 'ok', text: summary })}
+                  onCancel={() => patchMsg(msg.id, { drafts: undefined, status: undefined, text: 'Cancelled. Nothing was saved.' })}
+                  onUnauthorized={() => router.push('/auth')}
+                />
+              )}
+
               {/* HITL form */}
               {msg.hitl && (
                 <HitlForm
@@ -650,6 +630,7 @@ export default function ChatInterface() {
       <div style={{ borderTop: '1px solid #2E3248', paddingTop: 14 }}>
         <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end' }}>
           <textarea
+            ref={inputRef}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(input); } }}
@@ -659,6 +640,15 @@ export default function ChatInterface() {
             style={{ flex: 1, resize: 'none', background: '#1A1D27', border: '1px solid #2E3248', borderRadius: 10, padding: '10px 14px', color: '#F1F5F9', fontSize: 14, outline: 'none', lineHeight: 1.5, fontFamily: 'inherit', opacity: isLoading ? 0.6 : 1 }}
             onFocus={(e)  => { e.currentTarget.style.borderColor = '#6366F1'; }}
             onBlur={(e)   => { e.currentTarget.style.borderColor = '#2E3248'; }}
+          />
+          <VoiceButton
+            disabled={isLoading}
+            onNotice={setVoiceNotice}
+            onUnauthorized={() => router.push('/auth')}
+            onTranscript={(spoken) => {
+              setInput((current) => (current.trim() ? `${current.trimEnd()} ${spoken}` : spoken));
+              inputRef.current?.focus();
+            }}
           />
           <button
             onClick={() => handleSend(input)}
@@ -671,8 +661,8 @@ export default function ChatInterface() {
             }
           </button>
         </div>
-        <p style={{ fontSize: 11, color: '#475569', margin: '6px 0 0' }}>
-          Enter to send · Shift+Enter for new line · Plans are saved to My Plans automatically
+        <p style={{ fontSize: 11, color: voiceNotice ? '#F59E0B' : '#475569', margin: '6px 0 0' }} role={voiceNotice ? 'status' : undefined}>
+          {voiceNotice ?? 'Enter to send · Shift+Enter for new line · Tap the mic to speak, then check the text before sending'}
         </p>
       </div>
 

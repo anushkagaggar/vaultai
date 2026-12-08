@@ -529,6 +529,50 @@ export async function uploadBill(file: File): Promise<Bill> {
   return handleResponse(res);
 }
 
+// ─── Voice and expense parsing (V6) ──────────────────────────────────────────
+
+/** One expense the AI found in a sentence. Nothing is saved until the user confirms it. */
+export interface ExpenseDraft {
+  amount: number;
+  category: string;
+  description: string | null;
+  expense_date: string;        // YYYY-MM-DD
+}
+
+export interface Transcript {
+  text: string;
+  language: string | null;
+  duration: number | null;
+}
+
+/** Recording -> text. `language` is a hint ("en" or "hi"); leave it out to auto-detect. */
+export async function transcribeAudio(recording: Blob, filename: string, language?: "en" | "hi"): Promise<Transcript> {
+  const formData = new FormData();
+  formData.append("file", recording, filename);
+  if (language) formData.append("language", language);
+
+  const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+
+  const res = await fetch(`${API_URL}/voice/transcribe`, {
+    method: "POST",
+    headers: {
+      // No Content-Type here: the browser adds it, with the multipart boundary.
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: formData,
+  });
+
+  return handleResponse(res);
+}
+
+/** A typed or spoken sentence -> expense drafts (possibly none). Saves nothing. */
+export async function parseExpenseText(text: string): Promise<{ drafts: ExpenseDraft[] }> {
+  return apiFetch("/expenses/parse", {
+    method: "POST",
+    body: JSON.stringify({ text }),
+  });
+}
+
 export async function getBills(): Promise<Bill[]> {
   const res = await fetch(`${API_URL}/bills`, { headers: getAuthHeaders() });
   const data = await handleResponse(res);

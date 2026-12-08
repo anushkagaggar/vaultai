@@ -1,5 +1,6 @@
 import logging
 from fastapi import Request, status
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -21,8 +22,10 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        # jsonable_encoder: when our own validator raises ValueError, errors() carries the exception object
+        # in ctx, which JSONResponse cannot serialise (the request would crash instead of returning 422).
         content={
-            "detail": exc.errors()
+            "detail": jsonable_encoder(exc.errors())
         }
     )
 

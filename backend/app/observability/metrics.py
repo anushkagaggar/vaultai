@@ -102,6 +102,22 @@ BILL_PROCESSING_SECONDS = Histogram(
     buckets=(0.5, 1, 2, 4, 8, 15, 30, 60, 120),
 )
 
+STT_REQUESTS = Counter(
+    "vaultai_stt_total",
+    "Speech-to-text requests that reached the transcription service, by outcome (ok, failed). "
+    "Uploads rejected before that (wrong type, too big, empty) are not counted.",
+    ["outcome"],
+)
+STT_SECONDS = Histogram(
+    "vaultai_stt_seconds",
+    "Time spent waiting for the transcription service.",
+    buckets=(0.25, 0.5, 1, 2, 4, 8, 15, 30),
+)
+STT_AUDIO_SECONDS = Counter(
+    "vaultai_stt_audio_seconds_total",
+    "Seconds of speech sent for transcription (compare with the provider's audio-seconds-per-hour limit).",
+)
+
 CACHE_REQUESTS = Counter(
     "vaultai_cache_total",
     "Cache lookups, by cache name and result (hit or miss).",
