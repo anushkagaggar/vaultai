@@ -48,7 +48,11 @@ logger = logging.getLogger("vaultai.tracing")
 
 # Only these routes do LLM / graph work. Tracing everything would burn free-tier quota on
 # health checks, logins and expense CRUD.
-TRACED_PREFIXES: tuple[str, ...] = ("/plans", "/insights", "/executions", "/rag")
+TRACED_PREFIXES: tuple[str, ...] = ("/plans", "/insights", "/executions", "/rag", "/bills")
+
+# The Bills page polls GET /bills/{id} every few seconds while a bill is being read. Tracing each
+# poll would bury the useful traces (the upload and the confirm) and burn the free quota.
+UNTRACED_GET_PREFIXES: tuple[str, ...] = ("/bills",)
 
 _MAX_TEXT_CHARS = 4000        # per message / answer; keeps trace payloads small
 
@@ -109,8 +113,27 @@ def redact(text: Any) -> str:
     return out
 
 
+def _redact_content(content: Any) -> str:
+    """Message content is a string, or a list of parts when the call includes images.
+
+    Pictures are never sent to Langfuse (they are a whole bill: a few hundred KB of base64 and
+    personal data). Only a placeholder is kept, and text parts are redacted as usual.
+    """
+    if not isinstance(content, list):
+        return redact(content)
+    parts = []
+    for part in content:
+        if isinstance(part, dict) and part.get("type") == "text":
+            parts.append(redact(part.get("text", "")))
+        elif isinstance(part, dict) and part.get("type") == "image_url":
+            parts.append("[image not recorded]")
+        else:
+            parts.append("[unsupported content part]")
+    return "\n".join(parts)
+
+
 def redact_messages(messages: list[dict]) -> list[dict]:
-    return [{"role": str(m.get("role", "")), "content": redact(m.get("content", ""))} for m in messages]
+    return [{"role": str(m.get("role", "")), "content": _redact_content(m.get("content", ""))} for m in messages]
 
 
 def user_hash(user_id: Any) -> Optional[str]:
@@ -345,6 +368,9 @@ class TracingMiddleware:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http" or scope.get("method") == "OPTIONS" or not scope["path"].startswith(self.prefixes):
             await self.app(scope, receive, send)
+            return
+        if scope.get("method") == "GET" and scope["path"].startswith(UNTRACED_GET_PREFIXES):
+            await self.app(scope, receive, send)               # polled endpoints: see UNTRACED_GET_PREFIXES
             return
         client = get_client()
         if client is None:

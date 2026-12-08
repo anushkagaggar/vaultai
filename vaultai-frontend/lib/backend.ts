@@ -456,3 +456,106 @@ export interface SystemMetrics {
     total: number;
   };
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// V5 — Bill scanner
+//   POST   /bills/upload        upload a PDF/JPG/PNG/WEBP (202 new, 200 duplicate)
+//   GET    /bills               my bills, newest first
+//   GET    /bills/{id}          one bill: poll until status is "ready" or "failed"
+//   POST   /bills/{id}/confirm  turn the reviewed draft into real expenses
+//   DELETE /bills/{id}          remove a bill record (saved expenses are kept)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type BillStatus = "processing" | "ready" | "confirmed" | "failed";
+
+export interface BillItem {
+  description: string;
+  amount: number;
+  quantity: number | null;
+  category: string;
+}
+
+export interface BillDraft {
+  merchant: string | null;
+  bill_date: string | null;          // "YYYY-MM-DD"
+  currency: string;
+  total: number | null;
+  items: BillItem[];
+  warnings: string[];
+  source: string | null;             // "pdf_text" (the PDF's own text) | "vision" (an AI read the pictures)
+}
+
+export interface Bill {
+  id: number;
+  status: BillStatus;
+  original_filename: string;
+  content_type: string;
+  page_count: number | null;
+  source: string | null;
+  draft: BillDraft | null;
+  error: string | null;
+  created_at: string | null;
+  duplicate: boolean;
+}
+
+export interface BillConfirmExpense {
+  amount: number;
+  category: string;
+  description?: string;
+  expense_date?: string;
+  predicted_category?: string;       // what the model suggested; lets the backend record corrections
+}
+
+export interface BillConfirmPayload {
+  expenses: BillConfirmExpense[];
+  merchant?: string;
+}
+
+export async function uploadBill(file: File): Promise<Bill> {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+
+  const res = await fetch(`${API_URL}/bills/upload`, {
+    method: "POST",
+    headers: {
+      // No Content-Type here: the browser adds it, with the multipart boundary.
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: formData,
+  });
+
+  return handleResponse(res);
+}
+
+export async function getBills(): Promise<Bill[]> {
+  const res = await fetch(`${API_URL}/bills`, { headers: getAuthHeaders() });
+  const data = await handleResponse(res);
+  return Array.isArray(data) ? data : [];
+}
+
+export async function getBill(id: number): Promise<Bill> {
+  const res = await fetch(`${API_URL}/bills/${id}`, { headers: getAuthHeaders() });
+  return handleResponse(res);
+}
+
+export async function confirmBill(
+  id: number,
+  payload: BillConfirmPayload
+): Promise<{ created: number; expense_ids: number[] }> {
+  const res = await fetch(`${API_URL}/bills/${id}/confirm`, {
+    method: "POST",
+    headers: getAuthHeaders(),
+    body: JSON.stringify(payload),
+  });
+  return handleResponse(res);
+}
+
+export async function deleteBill(id: number) {
+  const res = await fetch(`${API_URL}/bills/${id}`, {
+    method: "DELETE",
+    headers: getAuthHeaders(),
+  });
+  return handleResponse(res);
+}

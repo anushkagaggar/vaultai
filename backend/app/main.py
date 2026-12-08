@@ -26,6 +26,7 @@ from app.routes import insights
 from app.routes import executions
 from app.routes.system import router as system_router
 from app.routes import plans
+from app.routes import bills
 from app.core.redis import close_redis
 from app.observability.metrics import (
     install_llm_metrics,
@@ -95,6 +96,7 @@ app.include_router(executions.router)
 app.include_router(system_router)
 app.include_router(plans.router)
 app.include_router(rag.router)
+app.include_router(bills.router)
 app.include_router(metrics_router)   # GET /metrics (off unless METRICS_TOKEN is set)
 
 # ── Logging ───────────────────────────────────────────────────────────────────

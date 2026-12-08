@@ -4,6 +4,7 @@ from sqlalchemy import (
     String,
     Boolean,
     DateTime,
+    Index,
     Text,
     JSON,
     UniqueConstraint,
@@ -66,4 +67,7 @@ class Plan(Base):
     __table_args__ = (
         UniqueConstraint("user_id", "plan_type", "source_hash",
                          name="uq_plan_user_type_hash"),
+        # Already created by migration 639c88a0d535; declared here so the model matches the
+        # database (otherwise Alembic's autogenerate/check wants to drop it).
+        Index("idx_plans_user_hash", "user_id", "source_hash"),
     )

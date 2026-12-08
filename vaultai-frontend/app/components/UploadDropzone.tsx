@@ -5,12 +5,22 @@ export function UploadDropzone({
   onUpload,
   uploading,
   error,
+  accept = ".pdf,.txt",
+  hint = "Supports PDF and TXT files",
+  allowCamera = false,
 }: {
   onUpload: (file: File) => void;
   uploading: boolean;
   error: string | null;
+  /** The <input accept="..."> list. Defaults keep the Documents page unchanged. */
+  accept?: string;
+  /** The small grey line under the title. */
+  hint?: string;
+  /** Show a "Take a photo" button that opens the phone camera. Ignored by desktop browsers. */
+  allowCamera?: boolean;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
 
   const handleDrop = (e: React.DragEvent) => {
@@ -62,18 +72,55 @@ export function UploadDropzone({
           {uploading ? "Uploading..." : "Drag & drop or click to upload"}
         </p>
         <p style={{ fontSize: 12, color: "#475569", margin: 0 }}>
-          Supports PDF and TXT files
+          {hint}
         </p>
+        {allowCamera && (
+          <button
+            type="button"
+            disabled={uploading}
+            onClick={(e) => {
+              e.stopPropagation(); // do not also open the file picker behind it
+              cameraRef.current?.click();
+            }}
+            style={{
+              marginTop: 4,
+              padding: "7px 16px",
+              borderRadius: 8,
+              fontSize: 13,
+              color: "#94A3B8",
+              background: "#22263A",
+              border: "1px solid #2E3248",
+              cursor: uploading ? "not-allowed" : "pointer",
+            }}
+          >
+            📷 Take a photo
+          </button>
+        )}
         <input
           ref={fileRef}
           type="file"
-          accept=".pdf,.txt"
+          accept={accept}
           onChange={(e) => {
             const file = e.target.files?.[0];
             if (file) onUpload(file);
+            e.target.value = ""; // let the same file be chosen again later
           }}
           style={{ display: "none" }}
         />
+        {allowCamera && (
+          <input
+            ref={cameraRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) onUpload(file);
+              e.target.value = "";
+            }}
+            style={{ display: "none" }}
+          />
+        )}
       </div>
 
       {error && (
