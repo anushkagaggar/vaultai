@@ -6,7 +6,9 @@ from app.database import get_db
 from app.middleware.auth import get_current_user
 from app.models.expense import Expense
 from app.models.user import User
-from app.schemas.expense import ExpenseCreate, ExpenseOut
+from app.schemas.expense import ExpenseCreate, ExpenseOut, ExpenseParseOut, ExpenseParseRequest
+from app.middleware.ratelimit import rate_limited
+from app.services.expense_parser import ParseFailed, parse_expenses
 from sqlalchemy.future import select
 from sqlalchemy import desc, func
 from app.schemas.expense import ExpenseUpdate
@@ -110,6 +112,20 @@ async def create_expense(
     await db.refresh(new_expense)
 
     return new_expense
+
+
+@router.post("/parse", response_model=ExpenseParseOut)
+async def parse_expense_text(
+    body: ExpenseParseRequest,
+    current_user: User = Depends(get_current_user),
+    _: None = Depends(rate_limited(20)),
+):
+    """Read a typed or spoken sentence and return expense DRAFTS. Nothing is saved here."""
+    try:
+        drafts = await parse_expenses(body.text)
+    except ParseFailed as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return ExpenseParseOut(drafts=drafts)
 
 
 @router.put("/{expense_id}", response_model=ExpenseOut)

@@ -88,16 +88,28 @@ async def _hit(key: str) -> tuple[int, int]:
     return _hit_memory(key)
 
 
-async def rate_limit(request: Request) -> None:
+async def _check(request: Request, limit: int) -> None:
     name = _limiter_name(request)
     key = f"{_KEY_PREFIX}:{name}:{_client_ip(request)}"
 
     count, retry_after = await _hit(key)
 
-    if count > RATE_LIMIT:
+    if count > limit:
         RATELIMIT_BLOCKED.labels(name).inc()
         raise HTTPException(
             status_code=429,
             detail="Too many requests. Try later.",
             headers={"Retry-After": str(retry_after)},
         )
+
+
+async def rate_limit(request: Request) -> None:
+    """Default limit (RATE_LIMIT per WINDOW) for the sensitive routes: login, register, bill upload."""
+    await _check(request, RATE_LIMIT)
+
+
+def rate_limited(max_requests: int):
+    """A dependency with its own limit per WINDOW, for routes that are used more often (voice, parsing)."""
+    async def dependency(request: Request) -> None:
+        await _check(request, max_requests)
+    return dependency

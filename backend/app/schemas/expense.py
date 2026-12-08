@@ -55,3 +55,28 @@ class ExpenseOut(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class ExpenseParseRequest(BaseModel):
+    """A typed or spoken sentence to turn into expense drafts (POST /expenses/parse)."""
+    text: str = Field(min_length=1, max_length=500)
+
+    @field_validator("text")
+    @classmethod
+    def not_blank(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("Text cannot be empty")
+        return v
+
+
+class ExpenseDraft(BaseModel):
+    """One expense found in the text. Nothing is saved until the user confirms it."""
+    amount: float = Field(gt=0)
+    category: str
+    description: Optional[str] = None
+    expense_date: date
+
+
+class ExpenseParseOut(BaseModel):
+    drafts: list[ExpenseDraft]

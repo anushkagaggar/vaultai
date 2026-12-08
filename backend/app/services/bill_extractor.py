@@ -15,10 +15,8 @@ Safety rules baked in
 """
 from __future__ import annotations
 
-import json
 import logging
 import os
-import re
 from collections import defaultdict
 from datetime import date, timedelta
 from typing import Optional
@@ -27,6 +25,7 @@ from pydantic import ValidationError
 
 from app.core.categories import CATEGORIES, DEFAULT_CATEGORY, normalize_category
 from app.llm.gateway import DEFAULT_MODEL, LLMError, chat
+from app.llm.json_utils import loads_lenient
 from app.schemas.bill import BillDraft, BillItem, ExtractedBill
 from app.services.bill_reader import BillContent
 
@@ -97,23 +96,11 @@ Rules:
 # LLM call and parsing
 # ---------------------------------------------------------------------------
 
-_FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.IGNORECASE)
-_THINKING = re.compile(r"<think>.*?</think>", re.IGNORECASE | re.DOTALL)    # some reasoning models print their notes
-
-
 def _parse(raw: str) -> tuple[Optional[ExtractedBill], str]:
     """(bill, "") on success, (None, reason) when the reply is unusable."""
-    text = _FENCE.sub("", _THINKING.sub("", raw).strip()).strip()
-    try:
-        data = json.loads(text)
-    except ValueError as exc:
-        first, last = text.find("{"), text.rfind("}")           # chatter around the object: keep just the object
-        try:
-            data = json.loads(text[first:last + 1]) if 0 <= first < last else None
-        except ValueError:
-            data = None
-        if data is None:
-            return None, f"not valid JSON ({exc})"
+    data, problem = loads_lenient(raw)
+    if data is None:
+        return None, problem
     if not isinstance(data, dict):
         return None, "the top level must be a JSON object"
     try:

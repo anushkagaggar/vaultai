@@ -48,7 +48,7 @@ logger = logging.getLogger("vaultai.tracing")
 
 # Only these routes do LLM / graph work. Tracing everything would burn free-tier quota on
 # health checks, logins and expense CRUD.
-TRACED_PREFIXES: tuple[str, ...] = ("/plans", "/insights", "/executions", "/rag", "/bills")
+TRACED_PREFIXES: tuple[str, ...] = ("/plans", "/insights", "/executions", "/rag", "/bills", "/expenses/parse")
 
 # The Bills page polls GET /bills/{id} every few seconds while a bill is being read. Tracing each
 # poll would bury the useful traces (the upload and the confirm) and burn the free quota.

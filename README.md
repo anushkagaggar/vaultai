@@ -8,15 +8,16 @@ app_file: app.py
 pinned: false
 ---
 
-# VaultAI V5 🔐
+# VaultAI V6 🔐
 
-**Intelligent Financial Strategy Platform — Track, Scan, Plan, Invest, Simulate**
+**Intelligent Financial Strategy Platform — Track, Scan, Speak, Plan, Invest, Simulate**
 
-> V5 is live. It adds the **Bill Scanner**: upload a PDF, a photo or a handwritten bill, check what was read, and save it as expenses. It sits on the V4 operations layer (metrics, tracing, Redis, request IDs, one LLM gateway) and the V3 strategy product. V3 and V2 documentation is kept below.
+> V6 adds **Voice Chat**: speak an expense in Strategy Lab, check the text, and confirm an editable card before anything is saved. V5 added the **Bill Scanner**: upload a PDF, a photo or a handwritten bill, check what was read, and save it as expenses. It sits on the V4 operations layer (metrics, tracing, Redis, request IDs, one LLM gateway) and the V3 strategy product. V3 and V2 documentation is kept below.
 
 ## 📋 Table of Contents
 
 - [Overview](#overview)
+- [What's New in V6 — Voice Chat](#whats-new-in-v6--voice-chat)
 - [What's New in V5 — Bill Scanner](#whats-new-in-v5--bill-scanner)
 - [What's New in V4 — Ops Foundation](#whats-new-in-v4--ops-foundation)
 - [What's New in V3 — Strategy Lab](#whats-new-in-v3--strategy-lab)
@@ -48,6 +49,67 @@ VaultAI started as a secure expense ledger (V1), became a validated insight engi
 | V3 — Strategy Lab | [`v3.0.0`](https://github.com/anushkagaggar/vaultai/releases/tag/v3.0.0) | Prescriptive planning + agent graph |
 | V4 — Ops Foundation | [`v4.0.0`](https://github.com/anushkagaggar/vaultai/releases/tag/v4.0.0) | LLM gateway, metrics, tracing, Redis, request IDs |
 | V5 — Bill Scanner | [`v5.0.0`](https://github.com/anushkagaggar/vaultai/releases/tag/v5.0.0) | PDF / photo / handwritten bills → reviewed expenses |
+| V6 — Voice Chat | [`v6.0.0`](https://github.com/anushkagaggar/vaultai/releases/tag/v6.0.0) | Speak or type an expense → editable confirm card (Whisper + AI parsing) |
+
+---
+
+## 🎙️ What's New in V6 — Voice Chat
+
+Tap the microphone in **Strategy Lab**, say what you spent, and check the text. A sentence about spending, typed or spoken, becomes an editable **confirm card**; nothing is saved until you press Save.
+
+### Characteristics
+
+- **Speak instead of typing.** The mic button records up to 60 seconds in the browser (`MediaRecorder`), sends the clip to the server, and puts the transcript in the chat box. It is **never sent automatically**: you read it, fix it and press Send.
+- **Language choice.** English is the default; **हिन्दी** suits Hindi and Hinglish; **Auto-detect** is optional. The choice is remembered in the browser. Auto-detect is not the default because Whisper guessed Icelandic for an English sentence spoken with an Indian accent. If Auto still guesses a language other than English or Hindi, the server transcribes the clip again with English forced (Hindi if it said Urdu).
+- **Whisper is nudged toward expense speech.** Each request carries a short sample such as "Spent 450 rupees on groceries yesterday. Add 1200 rupees for electricity bill." so that words like "add" are kept and amounts come out as digits. A clip with no speech is reported ("I could not hear any speech") instead of a made-up sentence.
+- **A sentence becomes expense drafts.** `POST /expenses/parse` reads one or several purchases from English, Hindi (Devanagari) or Hinglish text. The model only reads the sentence: the amount, category and description are checked in code, and **relative dates ("yesterday", "2 days ago", "kal") are turned into calendar dates in code**, never by the model. A date in the future becomes today; a date more than 400 days old is ignored.
+- **Confirm card.** Amount, category, description and date are editable for every found expense; remove the ones you do not want. **Save** creates them one by one; if one fails the rest stay on the card and the saved ones are marked done. **Cancel** saves nothing.
+- **Smarter intent detection.** The chat decides between an expense and a plan request with plain rules (English, Hindi and Hinglish action words; a planning word such as budget, invest, goal, बजट or निवेश always wins). If the plan router cannot place a message that contains an amount, the expense reader gets a chance before an error is shown. If the AI service is down, a simple built-in parser fills the card instead.
+- **Privacy.** The recording is processed in memory and never stored; only the text is kept in the chat box. The recording is sent to Groq to be transcribed, and the typed or spoken sentence is sent to Groq to be read (redacted before tracing).
+- **Limits.** 10 MB and about 60 seconds per clip, 20 requests per minute per IP for `/voice/transcribe` and for `/expenses/parse`. The file type is decided from the first bytes (WebM, Ogg, WAV, MP3 and M4A/MP4 are accepted), never from the name the browser sends.
+- **Observable.** `vaultai_stt_total{outcome}`, `vaultai_stt_seconds` and `vaultai_stt_audio_seconds_total` (compare with Groq's audio-seconds-per-hour limit), the `expense_parse` LLM node in the LLM metrics, and a `POST /expenses/parse` trace in Langfuse.
+
+### Pipeline
+
+```
+Browser (Strategy Lab)
+  mic button ── MediaRecorder (webm/opus; mp4 on Safari) ──▶ POST /voice/transcribe   (multipart, language hint)
+        │                                                        │ sniff bytes · size cap · rate limit
+        │                                                        ▼
+        │                                         services/stt.py ──▶ Groq whisper-large-v3-turbo (+ expense prompt)
+        │                                                        │ wrong auto-detected language? transcribe again, forced
+        ◀──────────── transcript fills the chat box ◀───────────┘   (the user reads and edits it, then presses Send)
+
+  Send ──▶ expense words + an amount, no planning word? ──yes──▶ POST /expenses/parse
+                                │ no                                   │ services/expense_parser.py
+                                ▼                                      ▼  gateway (JSON mode) → lenient parse
+                       POST /plans/chat (V3)                           clean in code: amount, category, dates
+                       (422 "unknown intent" + an amount                │
+                        → try the expense reader first)                 ▼
+                                                              confirm card (editable) ──Save──▶ POST /expenses (each)
+```
+
+### Tech stack (V6)
+
+| Layer | Technology | Used for |
+|---|---|---|
+| Speech to text | Groq `whisper-large-v3-turbo` (`STT_MODEL`) over `httpx` multipart | Transcribing the recording (`verbose_json`: text, language, duration, no-speech scores) |
+| Expense reading | Groq `openai/gpt-oss-20b` (`EXPENSE_PARSE_MODEL` / `LLM_DEFAULT_MODEL`) through `app/llm/gateway.py` | Sentence → expense drafts (JSON mode) |
+| Lenient JSON | `app/llm/json_utils.py` | Shared by the bill extractor and the expense parser (code fences, `<think>` notes, chatter) |
+| Upload | FastAPI `UploadFile`, `Form`, `python-multipart` | Recording upload with a language hint |
+| Rate limiting | `rate_limited(n)` dependency (Redis or memory) | 20 requests per minute for voice and parsing |
+| Validation | Pydantic v2 | `ExpenseParseRequest`, `ExpenseDraft`, `ExpenseParseOut` |
+| Observability | `prometheus-client`, Langfuse | STT metrics, `/expenses/parse` trace |
+| Browser | `MediaRecorder`, `getUserMedia`, `localStorage` | Recording, microphone permission, remembered language |
+| Frontend | Next.js 16, React 19, TypeScript, `lucide-react` | `VoiceButton`, `ExpenseConfirmCard`, `lib/voice.ts`, `lib/expenseIntent.ts` |
+| Tests | `pytest`, `httpx.MockTransport`, fake LLM | Voice and parser tests that need no network |
+
+### Limits and known limitations
+
+- Speech recognition is imperfect. Numbers can be heard as "4.50" for 450, and Hindi words said in an English sentence can be misheard. Because the transcript is editable and the confirm card is editable, a wrong guess costs a correction, not a wrong expense.
+- Hinglish works best with **हिन्दी** selected (you get Devanagari, which the parser reads fine); English with an accent works best with **English**.
+- Tested on desktop Chrome. Safari on iPhone and Chrome on Android use the MP4 recording path, which is implemented but still has to be checked on real devices (the microphone needs the HTTPS site).
+- The Groq free tier limits audio per hour and requests per minute; a busy minute answers "Voice input is busy right now".
 
 ---
 
@@ -149,7 +211,7 @@ V4 does not change what the product does for the user. It makes the backend meas
 | Concern | Technology |
 |---|---|
 | LLM calls | Groq REST API via `httpx` (no Groq SDK), model `openai/gpt-oss-20b` |
-| Metrics | `prometheus-client`, Prometheus v3.5.0, Grafana 11.6.0 (provisioned dashboard, 43 panels) |
+| Metrics | `prometheus-client`, Prometheus v3.5.0, Grafana 11.6.0 (provisioned dashboard, 54 panels) |
 | Tracing | Langfuse Python SDK v5 (OpenTelemetry based) + our own redaction layer |
 | Cache / rate limit | Redis 7.4 via `redis-py` asyncio; `fakeredis` in tests |
 | Experiment tracking | MLflow v3.1.1 (Compose profile, used from V7) |
@@ -224,7 +286,7 @@ V4 does not change what the product does for the user. It makes the backend meas
 │  middleware: RequestId → Tracing → Metrics → request log → CORS → proxy │
 │                                                                        │
 │  routes:  /auth  /expenses  /insights  /executions  /plans  /rag       │
-│           /bills (V5)  /system  /metrics (token)  /health  /me         │
+│           /bills (V5)  /voice (V6)  /system  /metrics  /health  /me    │
 │                                                                        │
 │  ┌─────────────┐ ┌──────────────┐ ┌───────────────┐ ┌───────────────┐  │
 │  │ Orchestrator│ │ LangGraph    │ │ Bill pipeline │ │ RAG           │  │
@@ -233,8 +295,9 @@ V4 does not change what the product does for the user. It makes the backend meas
 │  └──────┬──────┘ └──────┬───────┘ └───────┬───────┘ └──────┬────────┘  │
 │         └───────────────┴────────┬────────┴────────────────┘           │
 │                                  ▼                                     │
-│                   llm/gateway.py  (the ONE place that calls Groq)      │
+│                   llm/gateway.py  (the ONE place that calls Groq chat)  │
 │            timeout · retries · typed errors · metrics · span hooks     │
+│  V6: expense_parser uses it; stt.py calls Groq's audio endpoint        │
 └───────┬──────────────┬─────────────┬────────────────┬─────────────────┘
         │              │             │                │
         ▼              ▼             ▼                ▼
@@ -344,6 +407,7 @@ git push main ──▶ Vercel builds vaultai-frontend ──▶ https://vaultai
 | ESLint 9 + `eslint-config-next` | ^9 / 16.1.6 | Linting |
 | `@types/node`, `@types/react`, `@types/react-dom` | ^20 / ^19 | Type definitions |
 | State / data | React hooks + `localStorage`; plain `fetch` through `lib/backend.ts` | No state library |
+| Browser APIs | `MediaRecorder`, `getUserMedia` | V6 voice input (needs HTTPS or `localhost`) |
 | Hosting | Vercel | |
 
 ### Backend (`backend/`)
@@ -371,6 +435,7 @@ git push main ──▶ Vercel builds vaultai-frontend ──▶ https://vaultai
 | Item | Details |
 |---|---|
 | Text LLM | Groq `openai/gpt-oss-20b` (a reasoning model; `reasoning_effort=low` is sent automatically) |
+| Speech to text | Groq `whisper-large-v3-turbo` (V6) |
 | Vision LLM | Groq `qwen/qwen3.8-27b` for bill photos and handwriting |
 | Explanations | Numeric guards, claim verification, RAG support check (V2) |
 | Confidence | 4-signal weighted score (coverage, window, stability, RAG) |
@@ -415,7 +480,7 @@ vaultai/
 │   ├── docker-compose.yml              #   redis, prometheus, grafana, mlflow (profile)
 │   ├── prometheus.yml                  #   scrape config for the API's /metrics
 │   ├── grafana/
-│   │   ├── dashboards/vaultai-overview.json         # 43 panels incl. the Bill scanner row
+│   │   ├── dashboards/vaultai-overview.json         # 54 panels incl. Bill scanner and Voice chat rows
 │   │   └── provisioning/{datasources,dashboards}/   # auto-registers Prometheus and the dashboard
 │   ├── README.md
 │   ├── .env                            #   (git-ignored) GRAFANA_ADMIN_PASSWORD
@@ -446,10 +511,13 @@ vaultai/
 │   │   ├── routes/
 │   │   │   ├── auth.py  expenses.py  insights.py  executions.py  rag.py  system.py
 │   │   │   ├── plans.py                # V3: /plans/*
-│   │   │   └── bills.py                # V5: /bills/*
+│   │   │   ├── bills.py                # V5: /bills/*
+│   │   │   └── voice.py                # V6: /voice/transcribe
 │   │   ├── services/
 │   │   │   ├── bill_reader.py          # V5: file → text (pdf) or page images (photo/scan)
 │   │   │   ├── bill_extractor.py       # V5: prompts, vision/text call, lenient parse, sanity checks
+│   │   │   ├── stt.py                  # V6: audio sniffing, Groq Whisper call, language retry
+│   │   │   ├── expense_parser.py       # V6: sentence -> expense drafts, dates resolved in code
 │   │   │   ├── insight_service.py  jwt.py  security.py
 │   │   │
 │   │   ├── agents/                     # V3 LangGraph agent
@@ -472,6 +540,7 @@ vaultai/
 │   │   │
 │   │   ├── llm/
 │   │   │   ├── gateway.py              # V4: the one place that calls Groq (text and vision)
+│   │   │   ├── json_utils.py           # V6: lenient JSON reading shared by bills and expense parsing
 │   │   │   └── client.py               # thin wrappers used by the insight pipeline
 │   │   ├── middleware/
 │   │   │   ├── auth.py  errors.py  logging.py
@@ -490,7 +559,8 @@ vaultai/
 │       ├── test_auth.py  test_expenses.py  test_expense_model.py  test_categories.py  test_files.py
 │       ├── test_router.py  test_budget_load.py  test_invest_agent.py  test_goal_agent.py  test_simulation.py  test_e2e.py
 │       ├── test_llm_gateway.py  test_metrics.py  test_redis_layer.py  test_request_id.py  test_tracing.py
-│       └── test_bills_text.py  test_bills_api.py  test_migration_bills.py        # V5
+│       ├── test_bills_text.py  test_bills_api.py  test_migration_bills.py        # V5
+│       └── test_voice_api.py  test_expense_parser.py                             # V6
 │
 └── vaultai-frontend/
     ├── .env.local                      # (git-ignored) NEXT_PUBLIC_API_URL
@@ -507,6 +577,7 @@ vaultai/
     │   ├── uploads/page.tsx            # V2: RAG documents
     │   ├── runs/page.tsx               # V2: execution monitor
     │   └── components/
+    │       ├── VoiceButton.tsx  ExpenseConfirmCard.tsx           # V6: microphone, editable expense card
     │       ├── BillReviewTable.tsx  UploadDropzone.tsx           # V5 (Dropzone is shared with Uploads)
     │       ├── ChatInterface.tsx  PlanCard.tsx  PlanConfidence.tsx  GraphExecutionTrace.tsx
     │       ├── ProjectionChart.tsx  ScenarioComparison.tsx  AllocationWheel.tsx  GoalProgress.tsx
@@ -518,6 +589,8 @@ vaultai/
     └── lib/
         ├── backend.ts                  # API client (ApiError, all endpoints, bill types)
         ├── bills.ts                    # V5: pure helpers (validation, amounts, payload building)
+        ├── voice.ts                    # V6: recorder format choice, languages, mic error messages
+        ├── expenseIntent.ts            # V6: expense-vs-plan detection (EN/HI/Hinglish) and the offline fallback parser
         ├── categories.ts  planUtils.ts
         └── types/plans.ts
 ```
@@ -583,6 +656,8 @@ LLM_REASONING_EFFORT=low
 BILL_EXTRACT_MODEL=                      # empty = LLM_DEFAULT_MODEL (text bills)
 BILL_VISION_MODEL=qwen/qwen3.8-27b       # Groq vision model for photos and handwriting
 BILL_VISION_REASONING_EFFORT=            # leave empty unless your vision model supports it
+STT_MODEL=whisper-large-v3-turbo         # Groq speech-to-text model for the microphone (V6)
+EXPENSE_PARSE_MODEL=                     # empty = LLM_DEFAULT_MODEL (reads spoken/typed expenses)
 
 # --- local ops (optional) ---
 METRICS_TOKEN=<random string>            # turns on GET /metrics
@@ -648,6 +723,12 @@ Open http://localhost:3000. Restart `npm run dev` whenever `.env.local` changes.
    - Press **Save N expenses**. The success banner links to the Dashboard where the expenses now appear.
    - Upload the same file again to see the duplicate notice. Delete a bill with **Delete** (saved expenses stay).
    - Handwritten bills work, but always compare the amounts with the paper.
+7. **Voice and expense messages (V6):**
+   - In **Strategy Lab** tap the microphone, speak, and tap the square (or wait 60 seconds) to stop. The text appears in the chat box; fix it if needed and press Send.
+   - Pick the language next to the mic: **English** (default), **हिन्दी** for Hindi and Hinglish, or **Auto-detect**.
+   - Try: `spent 450 on groceries yesterday`, `add 1200 rupees for electricity bill`, or a Hindi sentence such as `कल 450 रुपये खाने पर खर्च किए`.
+   - Typing works the same way. An editable card appears; check amount, category and date, then press **Save**. Nothing is saved before that.
+   - The browser asks for microphone permission the first time. It works on `http://localhost` and on HTTPS sites (the Vercel app), not on plain HTTP addresses.
 
 ### 8. Local monitoring stack (optional, terminal C)
 
@@ -690,7 +771,7 @@ curl.exe -s -H "Authorization: Bearer $t" http://localhost:8000/metrics | Select
 | Cut-off answers | `sum by (reason) (vaultai_llm_finish_total)` (watch `length`) |
 | Redis healthy? | `vaultai_redis_degraded` (0 good, 1 fallback) |
 
-**Grafana** → Dashboards → **VaultAI → VaultAI Overview**, time range "Last 1 hour": rows for API health, LLM, Cache / Redis / rate limiting and **Bill scanner**.
+**Grafana** → Dashboards → **VaultAI → VaultAI Overview**, time range "Last 1 hour": rows for API health, LLM, Cache / Redis / rate limiting, **Bill scanner** and **Voice chat**.
 
 **Redis** (terminal C):
 ```powershell
@@ -738,6 +819,10 @@ npm run lint
 | Bill stays on "Reading…" for over 2 minutes | The server marks it failed after 120 s. Read the uvicorn log for the real reason and upload again. |
 | Bill says "The AI service could not analyse this bill right now" | Look at the `llm call node=bill_extract` log line: `http=404` wrong `BILL_VISION_MODEL`; `http=429` Groq free-tier limit, wait a minute; `finish=length` set `BILL_VISION_REASONING_EFFORT=none`. |
 | Re-uploading a bill shows the old (empty) result | It is a duplicate of an earlier upload. Delete the old bill on the Bills page, then upload again. |
+| The mic says access is blocked | Allow the microphone for the site (lock icon in the address bar), then tap the mic again. On a phone the page must be the HTTPS site. |
+| The transcript is in a strange language | Language was on Auto-detect. Choose English or हिन्दी next to the mic. |
+| "Voice input is busy right now" | Groq's free-tier limit for speech. Wait a minute. Typing still works. |
+| A spoken expense went to the plan assistant | The sentence had no word like spent, add, paid, kharch or जोड़ो. Rephrase, or add the word "spent". |
 | `datetime.UTC` import error in a script | You used a Python older than 3.11. Run the venv's Python. |
 | HF Space build fails with binary files | The Space only receives a snapshot of `Dockerfile`, `README.md` and `backend/`; do not commit uploads or databases (`backend/uploads/`, `backend/test.db` are ignored). |
 
@@ -794,6 +879,20 @@ Bill statuses: `processing` → `ready` → `confirmed`, or `failed` (with a use
 }
 ```
 Returns `{"created": 1, "expense_ids": [57]}`. `predicted_category` lets the server record your corrections.
+
+### Voice and expense parsing (V6)
+
+| Endpoint | Description |
+|---|---|
+| `POST /voice/transcribe` | Multipart field `file` (WebM, Ogg, WAV, MP3, M4A) and optional form field `language` (`en` or `hi`). Returns `{text, language, duration}`. Errors: `400` empty, `413` over 10 MB or too long, `415` not audio, `422` no speech heard, `429` busy or rate limited, `503`/`504` service problem |
+| `POST /expenses/parse` | JSON `{"text": "..."}` (1 to 500 characters). Returns `{"drafts": [...]}`; saves nothing. `503` if the AI service is unavailable |
+
+`POST /expenses/parse` reply:
+```json
+{"drafts": [
+  {"amount": 450.0, "category": "Food", "description": "groceries", "expense_date": "2026-12-07"}
+]}
+```
 
 ### Plan endpoints (V3)
 
@@ -881,6 +980,13 @@ Fetch a stored plan, or only its execution trace.
 
 ## ✨ Features
 
+### Voice Chat (V6)
+- ✅ Microphone in Strategy Lab with English, Hindi and auto-detect; transcript is editable and never auto-sent
+- ✅ Typed or spoken expenses become an editable confirm card; nothing is saved until Save
+- ✅ Relative dates (yesterday, 2 days ago, kal) resolved in code; amounts, categories and dates validated
+- ✅ English, Hindi (Devanagari) and Hinglish expense phrases recognised; plan requests still go to the plan assistant
+- ✅ Audio never stored; Whisper language retry; silence reported instead of invented text
+
 ### Bill Scanner (V5)
 - ✅ PDF, JPG, PNG and WEBP bills, including handwritten ones
 - ✅ Text PDFs read locally; photos and scans read by a vision model
@@ -929,9 +1035,9 @@ Fetch a stored plan, or only its execution trace.
 
 > The production Space is a single free container, so it cannot run Prometheus or Redis next to the API. In production, observability is Langfuse plus the Space logs. Prometheus and Grafana are for local development.
 
-**Metrics exposed:** `vaultai_http_requests_total{method,route,status}`, `vaultai_http_request_duration_seconds`, `vaultai_http_requests_in_progress`, `vaultai_llm_requests_total{node,model,status}`, `vaultai_llm_latency_seconds`, `vaultai_llm_tokens_total{node,model,kind}`, `vaultai_llm_retries_total`, `vaultai_llm_finish_total{node,model,reason}`, `vaultai_cache_total{cache,result}`, `vaultai_ratelimit_blocked_total{limiter}`, `vaultai_redis_errors_total{component}`, `vaultai_redis_degraded`, `vaultai_bills_total{outcome,source}`, `vaultai_bill_processing_seconds{source}`.
+**Metrics exposed:** `vaultai_http_requests_total{method,route,status}`, `vaultai_http_request_duration_seconds`, `vaultai_http_requests_in_progress`, `vaultai_llm_requests_total{node,model,status}`, `vaultai_llm_latency_seconds`, `vaultai_llm_tokens_total{node,model,kind}`, `vaultai_llm_retries_total`, `vaultai_llm_finish_total{node,model,reason}`, `vaultai_cache_total{cache,result}`, `vaultai_ratelimit_blocked_total{limiter}`, `vaultai_redis_errors_total{component}`, `vaultai_redis_degraded`, `vaultai_bills_total{outcome,source}`, `vaultai_bill_processing_seconds{source}`, `vaultai_stt_total{outcome}`, `vaultai_stt_seconds`, `vaultai_stt_audio_seconds_total`.
 
-**Tracing privacy:** only `/plans`, `/insights`, `/executions`, `/rag` and `/bills` (not polled `GET /bills/*`) are traced. Prompts and answers are redacted first (emails, phone numbers, card numbers checked with Luhn, account numbers, PAN, IFSC, API keys, tokens). Pictures are replaced by `[image not recorded]`. Graph state and user ids are never sent; users appear only as a keyed hash. `LANGFUSE_CAPTURE_CONTENT=false` sends timings and sizes only.
+**Tracing privacy:** only `/plans`, `/insights`, `/executions`, `/rag`, `/bills` (not polled `GET /bills/*`) and `/expenses/parse` are traced. Recordings are never sent to Langfuse (the voice route makes no LLM call). Prompts and answers are redacted first (emails, phone numbers, card numbers checked with Luhn, account numbers, PAN, IFSC, API keys, tokens). Pictures are replaced by `[image not recorded]`. Graph state and user ids are never sent; users appear only as a keyed hash. `LANGFUSE_CAPTURE_CONTENT=false` sends timings and sizes only.
 
 ---
 
@@ -966,6 +1072,10 @@ LLM_REASONING_EFFORT=low                  # low | medium | high. Sent automatica
 BILL_EXTRACT_MODEL=                       # text model for PDFs with a text layer; empty = LLM_DEFAULT_MODEL
 BILL_VISION_MODEL=qwen/qwen3.8-27b        # Groq vision model for photos, scans and handwriting
 BILL_VISION_REASONING_EFFORT=             # only if the vision model supports it (for example none); empty = not sent
+
+# Voice chat (V6). Both optional: these are the defaults.
+STT_MODEL=whisper-large-v3-turbo          # Groq speech-to-text model
+EXPENSE_PARSE_MODEL=                      # model that reads spoken/typed expenses; empty = LLM_DEFAULT_MODEL
 
 # Tracing (V4, optional): keys are SECRETS. Without them tracing is off.
 LANGFUSE_PUBLIC_KEY=pk-lf-...
@@ -1026,6 +1136,38 @@ Server-side intent classification, `GET /plans/{id}` and trace, Strategy Lab wit
 ---
 
 ## 🚧 Challenges & Solutions
+
+### V6 Challenges (Voice Chat)
+
+#### **A. Whisper heard an English sentence as Icelandic**
+- **Problem:** With the language on Auto-detect, two of four recordings of "spent 450 on groceries yesterday" came back as Icelandic text ("Sem fór þess spyr og gíl…"). Auto-detection is unreliable on short clips with an Indian accent. The other tries read 450 as "4.50" and dropped the word "add".
+- **Solution:** English is now the default language (Auto-detect is opt-in, Hindi has its own choice). The server sends Whisper a short prompt written like an expense log, so "add" is kept and amounts come out as digits. If Auto-detect answers anything other than English or Hindi, the clip is transcribed again with the language forced (Hindi if it said Urdu). The audio of both attempts is counted in the quota metric. Silence is detected from Whisper's own no-speech scores so it is not turned into a made-up sentence.
+
+#### **B. Hinglish was transcribed into the wrong words**
+- **Problem:** Hindi words spoken inside an English-language transcription were misheard ("fair food", "mein" heard as "no").
+- **Solution:** Pick **हिन्दी** for Hinglish. Whisper then writes Devanagari, which the expense parser reads fine. The transcript always lands in an editable box first.
+
+#### **C. A Hindi expense went to the plan assistant**
+- **Problem:** The transcript "कल की डेट में 450 रुपये आड करो…" got "Could not determine what type of plan you need". The rule that decides between an expense and a plan only knew English words, and Whisper writes "add" in Devanagari as "आड".
+- **Solution:** The detector now knows Hindi and Hinglish action words (आड, ऐड, जोड़, दर्ज, jodo, daalo, kharch…) and Hindi planning words (बजट, निवेश, बचत…) that always win. As a safety net, when the plan router cannot place a message that contains an amount, the expense reader gets one try before an error is shown.
+
+#### **D. A validator error crashed the 422 handler**
+- **Problem:** Sending a blank sentence to `/expenses/parse` made the request crash instead of returning 422. When our own validator raises `ValueError`, Pydantic puts the exception object into the error list, which `JSONResponse` cannot serialise. The older `POST /expenses/` had the same latent bug for a blank category.
+- **Solution:** The handler now passes the errors through `jsonable_encoder`, as FastAPI's own default handler does, with a regression test for both routes.
+
+#### **E. Relative dates were left to the model**
+- **Problem:** A model that guesses what "yesterday" is can be a day off, or answer in the wrong year.
+- **Solution:** The model only reports a stated calendar date or a number of days ago. The code turns that into a date, never in the future and not more than 400 days back; "25 December" said in early December means last December.
+
+#### **F. Word boundaries lost while editing a regular expression**
+- **Problem:** A scripted edit of the intent detector silently turned each `\b` into an invisible backspace character, so every English phrase stopped matching. Type-checking and linting passed because the file was still valid.
+- **Solution:** A check of the detector against 20 phrases (10 that must count as expenses, 10 that must not) caught it, and the characters were restored. Lesson: after scripted edits to patterns, run the examples, not only the compiler.
+
+#### **G. Smaller problems**
+- **Recording formats differ:** Chrome and Edge record WebM, Firefox Ogg, Safari and every iPhone browser MP4/AAC. The button asks the browser what it supports, and the server decides the real type from the file's first bytes, not from the name.
+- **Microphone left on:** leaving the page while recording must release the microphone; the button stops the recorder and its tracks when it unmounts.
+- **Shared test patch:** the end-to-end voice test replaces `httpx.AsyncClient` globally, so the test client is created before the patch.
+- **Duplicated JSON clean-up:** the bill extractor and the expense parser both needed lenient JSON reading, so it moved to `app/llm/json_utils.py`.
 
 ### V5 Challenges (Bill Scanner)
 
@@ -1173,6 +1315,8 @@ FastAPI, SQLAlchemy async, Neon Postgres, Alembic, Qdrant Cloud, Sentence Transf
 | `test_bills_text.py` | Number and date parsing, file sniffing, PDF text vs scan, image encoding, prompts, repair, sanity checks, vision calls |
 | `test_bills_api.py` | Upload limits, duplicates, privacy between users, confirm (all-or-nothing, corrections), failures, rate limit, metrics |
 | `test_migration_bills.py` | One Alembic head, models and migrations agree, up and down, data kept when columns are dropped |
+| `test_voice_api.py` | Audio sniffing, the Whisper call (mocked), retries, silence, language retry and prompt, `/voice/transcribe` limits, auth and rate limit |
+| `test_expense_parser.py` | Date resolution, cleaning of model replies (bad amounts, categories, code fences), prompt contents, `/expenses/parse`, the 422 regression |
 
 ```powershell
 cd backend
@@ -1200,6 +1344,7 @@ MIT License — see [LICENSE](LICENSE) for details.
 - **V3 Release:** [v3.0.0](https://github.com/anushkagaggar/vaultai/releases/tag/v3.0.0)
 - **V4 Release:** [v4.0.0](https://github.com/anushkagaggar/vaultai/releases/tag/v4.0.0)
 - **V5 Release:** [v5.0.0](https://github.com/anushkagaggar/vaultai/releases/tag/v5.0.0)
+- **V6 Release:** [v6.0.0](https://github.com/anushkagaggar/vaultai/releases/tag/v6.0.0)
 - **Repository:** [github.com/anushkagaggar/vaultai](https://github.com/anushkagaggar/vaultai)
 - **Frontend:** [vaultai-frontend.vercel.app](https://vaultai-frontend.vercel.app/)
 - **Backend:** [gaggaranushka-vault.hf.space](https://gaggaranushka-vault.hf.space/)
