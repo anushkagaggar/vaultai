@@ -146,8 +146,7 @@ class BillDraft(BaseModel):
     total: Optional[float] = None
     items: list[BillItem] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
-    confidence: Optional[float] = None          # OCR mean word confidence 0-100; None = PDF text layer
-    source: Optional[str] = None                # "pdf_text" | "ocr"
+    source: Optional[str] = None                # "pdf_text" | "vision"
 
 
 # ---------------------------------------------------------------------------
@@ -190,7 +189,6 @@ class BillOut(BaseModel):
     content_type: str
     page_count: Optional[int] = None
     source: Optional[str] = None
-    ocr_confidence: Optional[float] = None
     draft: Optional[BillDraft] = None
     error: Optional[str] = None
     created_at: Optional[datetime] = None

@@ -1,7 +1,7 @@
 """V5 bill scanner tables.
 
 BillUpload       one uploaded bill and its extracted draft. The original file is NEVER stored
-                 (only its SHA-256, to detect duplicates); the OCR text is cleared on confirm.
+                 (only its SHA-256, to detect duplicates), and neither is the text read from it.
 CategoryFeedback every time the user changes a suggested category on the review screen.
                  This is the training data for the V8 category classifier.
 """
@@ -10,12 +10,10 @@ from sqlalchemy import (
     CheckConstraint,
     Column,
     DateTime,
-    Float,
     ForeignKey,
     Index,
     Integer,
     String,
-    Text,
     UniqueConstraint,
     func,
 )
@@ -45,9 +43,7 @@ class BillUpload(Base):
     content_type = Column(String(50), nullable=False)          # sniffed from the file's bytes
 
     page_count = Column(Integer)
-    source = Column(String(20))                                # "pdf_text" (no OCR needed) or "ocr"
-    ocr_text = Column(Text)                                    # cleared when the bill is confirmed
-    ocr_confidence = Column(Float)                             # 0-100 mean word confidence; None for PDF text
+    source = Column(String(20))                                # "pdf_text" (text layer) or "vision" (read from images)
     extracted = Column(JSON)                                   # the BillDraft shown on the review screen
     error = Column(String(500))                                # user-safe reason when status == "failed"
 

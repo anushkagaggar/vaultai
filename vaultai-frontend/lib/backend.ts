@@ -482,8 +482,7 @@ export interface BillDraft {
   total: number | null;
   items: BillItem[];
   warnings: string[];
-  confidence: number | null;         // OCR mean confidence 0-100; null for a PDF's own text
-  source: string | null;             // "pdf_text" | "ocr"
+  source: string | null;             // "pdf_text" (the PDF's own text) | "vision" (an AI read the pictures)
 }
 
 export interface Bill {
@@ -493,7 +492,6 @@ export interface Bill {
   content_type: string;
   page_count: number | null;
   source: string | null;
-  ocr_confidence: number | null;
   draft: BillDraft | null;
   error: string | null;
   created_at: string | null;

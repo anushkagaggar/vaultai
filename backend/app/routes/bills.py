@@ -8,6 +8,8 @@
 
 Nothing becomes an expense until /confirm. The original file is never stored: it lives in
 memory while it is processed, and only its SHA-256 hash is kept (to detect re-uploads).
+A photo or scan is sent to the AI provider (Groq) so a vision model can read it; a PDF with
+its own text layer is read on our server and only the text is sent.
 """
 from __future__ import annotations
 
@@ -34,7 +36,7 @@ from app.models.user import User
 from app.observability.metrics import BILL_PROCESSING_SECONDS, BILLS_PROCESSED
 from app.schemas.bill import BillConfirm, BillDraft, BillOut
 from app.services.bill_extractor import ExtractionFailed, extract_bill
-from app.services.ocr import BillProcessingError, extract_text, sniff_type
+from app.services.bill_reader import BillProcessingError, read_bill, sniff_type
 
 logger = logging.getLogger("vaultai.bills")
 
@@ -66,7 +68,6 @@ def to_out(bill: BillUpload, duplicate: bool = False) -> BillOut:
         content_type=bill.content_type,
         page_count=bill.page_count,
         source=bill.source,
-        ocr_confidence=bill.ocr_confidence,
         draft=draft,
         error=bill.error,
         created_at=bill.created_at,
@@ -114,16 +115,12 @@ async def process_bill(bill_id: int, content: bytes, mime: str, maker: async_ses
         if bill is None:                                # deleted while queued
             return
         try:
-            extracted = await asyncio.to_thread(extract_text, content, mime)    # CPU-heavy: off the event loop
-            source = extracted.source
-            bill.page_count = extracted.pages
-            bill.source = extracted.source
-            bill.ocr_confidence = extracted.confidence
-            bill.ocr_text = extracted.text
+            readable = await asyncio.to_thread(read_bill, content, mime)        # CPU-heavy: off the event loop
+            source = readable.source
+            bill.page_count = readable.pages
+            bill.source = readable.source
 
-            draft = await extract_bill(
-                extracted.text, date.today(), confidence=extracted.confidence, source=extracted.source
-            )
+            draft = await extract_bill(readable, date.today())
             bill.extracted = draft.model_dump(mode="json")
             bill.status = "ready"
             bill.error = None
@@ -283,7 +280,6 @@ async def confirm_bill(
             ))
 
     bill.status = "confirmed"
-    bill.ocr_text = None                                # the raw text is no longer needed
     await db.flush()                                    # assigns the new expense ids
     ids = [e.id for e in created]
     await db.commit()

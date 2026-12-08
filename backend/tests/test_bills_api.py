@@ -1,7 +1,7 @@
 """V5 bill scanner, part 2: the /bills API (upload, review, confirm, privacy, limits).
 
-The LLM extractor is replaced by a fake and Tesseract is never needed (test PDFs have a text
-layer). The real database layer, auth, rate limiter and background processing all run.
+The LLM extractor is replaced by a fake. The real file reading, database layer, auth, rate
+limiter and background processing all run.
 """
 from __future__ import annotations
 
@@ -20,9 +20,9 @@ from app.models.bill import BillUpload, CategoryFeedback
 from app.models.expense import Expense
 from app.routes import bills as bills_route
 from app.schemas.bill import ExtractedBill
-from app.services import ocr
+from app.services import bill_reader
 from app.services.bill_extractor import ExtractionFailed, build_draft
-from test_bills_text import make_pdf          # pytest puts tests/ on sys.path, so this is the same module it collects
+from test_bills_text import make_image, make_pdf          # pytest puts tests/ on sys.path, so this is the same module it collects
 
 pytestmark = pytest.mark.asyncio
 
@@ -51,19 +51,19 @@ def good_draft():
     return build_draft(extracted, date.today(), source="pdf_text")
 
 
-async def extract_ok(text, today=None, *, confidence=None, source=None):
+async def extract_ok(content, today=None):
     return good_draft()
 
 
 @pytest.fixture(autouse=True)
-def _fake_llm_and_no_ocr(monkeypatch):
-    """Default for every test: extraction succeeds, and a text PDF must never trigger OCR."""
+def _fake_llm(monkeypatch):
+    """Default for every test: the AI call succeeds, and a text PDF is never turned into pictures."""
     monkeypatch.setattr(bills_route, "extract_bill", extract_ok)
 
-    def no_ocr(image):
-        raise AssertionError("OCR must not run for PDFs with a text layer")
+    def no_rendering(content):
+        raise AssertionError("a PDF with a text layer must not be rendered to images")
 
-    monkeypatch.setattr(ocr, "_run_tesseract", no_ocr)
+    monkeypatch.setattr(bill_reader, "_render_pdf_pages", no_rendering)
 
 
 @asynccontextmanager
@@ -217,7 +217,7 @@ async def test_the_original_file_is_never_stored():
 
     assert len(row.file_hash) == 64
     columns = {c.name for c in BillUpload.__table__.columns}
-    assert not ({"content", "file", "data", "blob", "path"} & columns)
+    assert not ({"content", "file", "data", "blob", "path", "image", "text", "ocr_text"} & columns)
 
 
 async def test_list_shows_only_my_bills_newest_first():
@@ -239,7 +239,7 @@ async def test_list_shows_only_my_bills_newest_first():
 async def test_a_pdf_over_the_page_limit_ends_as_a_friendly_failure():
     async with api() as client:
         headers = await new_user(client)
-        started = (await upload(client, headers, unique_pdf(pages=ocr.MAX_PAGES + 1))).json()
+        started = (await upload(client, headers, unique_pdf(pages=bill_reader.MAX_PAGES + 1))).json()
         detail = (await client.get(f"/bills/{started['id']}", headers=headers)).json()
 
     assert detail["status"] == "failed" and "pages" in detail["error"] and detail["draft"] is None
@@ -255,7 +255,7 @@ async def test_a_corrupt_pdf_ends_as_a_friendly_failure():
 
 
 async def test_an_llm_failure_is_reported_and_counted(monkeypatch):
-    async def failing(text, today=None, *, confidence=None, source=None):
+    async def failing(content, today=None):
         raise ExtractionFailed("The AI service could not analyse it right now.")
 
     monkeypatch.setattr(bills_route, "extract_bill", failing)
@@ -270,7 +270,7 @@ async def test_an_llm_failure_is_reported_and_counted(monkeypatch):
 
 
 async def test_unexpected_crashes_never_leak_internal_details(monkeypatch):
-    async def crash(text, today=None, *, confidence=None, source=None):
+    async def crash(content, today=None):
         raise RuntimeError("secret internal detail: db password is hunter2")
 
     monkeypatch.setattr(bills_route, "extract_bill", crash)
@@ -282,6 +282,81 @@ async def test_unexpected_crashes_never_leak_internal_details(monkeypatch):
     assert detail["status"] == "failed"
     assert detail["error"] == bills_route.GENERIC_FAILURE
     assert "hunter2" not in str(detail)
+
+
+# ---------------------------------------------------------------------------
+# Photos and scans are read by the vision model
+# ---------------------------------------------------------------------------
+
+async def test_a_photo_is_sent_to_the_model_as_a_picture_and_counted_as_vision(monkeypatch):
+    seen = {}
+
+    async def recording(content, today=None):
+        seen["content"] = content
+        return good_draft().model_copy(update={"source": "vision"})
+
+    monkeypatch.setattr(bills_route, "extract_bill", recording)
+    before = sample("vaultai_bills_total", outcome="ready", source="vision")
+    async with api() as client:
+        headers = await new_user(client)
+        started = await upload(client, headers, make_image("JPEG", text=f"TOTAL {uuid.uuid4().int % 1000}"),
+                               name="photo.jpg", ctype="image/jpeg")
+        detail = (await client.get(f"/bills/{started.json()['id']}", headers=headers)).json()
+
+    assert started.status_code == 202 and detail["status"] == "ready"
+    assert detail["source"] == "vision" and detail["page_count"] == 1
+    assert seen["content"].source == "vision" and len(seen["content"].images) == 1 and seen["content"].text == ""
+    assert seen["content"].images[0].startswith("data:image/jpeg;base64,")
+    assert sample("vaultai_bills_total", outcome="ready", source="vision") == before + 1
+
+
+async def test_a_scanned_pdf_is_rendered_and_sent_as_pictures(monkeypatch):
+    from PIL import Image
+
+    seen = {}
+
+    async def recording(content, today=None):
+        seen["content"] = content
+        return good_draft()
+
+    monkeypatch.setattr(bills_route, "extract_bill", recording)
+    monkeypatch.setattr(bill_reader, "_render_pdf_pages", lambda content: [Image.new("RGB", (600, 800), "white")] * 2)
+    async with api() as client:
+        headers = await new_user(client)
+        started = (await upload(client, headers, make_pdf([[f"{uuid.uuid4().hex}"[:3]], []]))).json()    # text too short to count
+        detail = (await client.get(f"/bills/{started['id']}", headers=headers)).json()
+
+    assert detail["status"] == "ready" and detail["source"] == "vision" and detail["page_count"] == 2
+    assert len(seen["content"].images) == 2
+
+
+async def test_a_failed_photo_is_counted_under_vision(monkeypatch):
+    async def failing(content, today=None):
+        raise ExtractionFailed("The AI service could not analyse this bill right now.")
+
+    monkeypatch.setattr(bills_route, "extract_bill", failing)
+    before = sample("vaultai_bills_total", outcome="failed", source="vision")
+    async with api() as client:
+        headers = await new_user(client)
+        started = (await upload(client, headers, make_image("PNG", text=f"TOTAL {uuid.uuid4().int % 1000}"),
+                                name="p.png", ctype="image/png")).json()
+        detail = (await client.get(f"/bills/{started['id']}", headers=headers)).json()
+
+    assert detail["status"] == "failed" and "AI service" in detail["error"]
+    assert sample("vaultai_bills_total", outcome="failed", source="vision") == before + 1
+
+
+async def test_a_broken_image_fails_before_any_ai_call(monkeypatch):
+    async def must_not_run(content, today=None):
+        raise AssertionError("the AI must not be called for a file that cannot be decoded")
+
+    monkeypatch.setattr(bills_route, "extract_bill", must_not_run)
+    async with api() as client:
+        headers = await new_user(client)
+        started = (await upload(client, headers, bytes([0xFF, 0xD8, 0xFF, 0xE0]) + uuid.uuid4().bytes, name="x.jpg", ctype="image/jpeg")).json()
+        detail = (await client.get(f"/bills/{started['id']}", headers=headers)).json()
+
+    assert detail["status"] == "failed" and "could not be read" in detail["error"]
 
 
 # ---------------------------------------------------------------------------
@@ -304,7 +379,7 @@ async def test_uploading_the_same_bill_again_returns_the_existing_one():
 async def test_a_failed_bill_can_be_retried_by_uploading_it_again(monkeypatch):
     content = unique_pdf()
 
-    async def failing(text, today=None, *, confidence=None, source=None):
+    async def failing(content, today=None):
         raise ExtractionFailed("temporary outage")
 
     async with api() as client:
@@ -379,19 +454,6 @@ async def test_confirm_creates_the_expenses_and_closes_the_bill():
     assert detail["status"] == "confirmed"
 
 
-async def test_confirm_deletes_the_raw_ocr_text():
-    async with api() as client:
-        headers = await new_user(client)
-        bill = await ready_bill(client, headers)
-        async with db_session() as session:
-            assert (await session.get(BillUpload, bill["id"])).ocr_text                   # present while reviewing
-
-        await client.post(f"/bills/{bill['id']}/confirm", json=confirm_body(), headers=headers)
-
-    async with db_session() as session:
-        assert (await session.get(BillUpload, bill["id"])).ocr_text is None
-
-
 async def test_category_corrections_are_recorded_for_the_future_classifier():
     body = {"expenses": [
         {"amount": 300, "category": "Entertainment", "description": "Burger", "predicted_category": "Food"},   # changed
@@ -425,7 +487,7 @@ async def test_confirming_twice_is_refused_and_creates_nothing_extra():
 
 
 async def test_a_bill_that_is_not_ready_cannot_be_confirmed(monkeypatch):
-    async def failing(text, today=None, *, confidence=None, source=None):
+    async def failing(content, today=None):
         raise ExtractionFailed("nope")
 
     monkeypatch.setattr(bills_route, "extract_bill", failing)

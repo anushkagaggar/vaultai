@@ -163,10 +163,10 @@ export default function BillsPage() {
   return (
     <AuthenticatedLayout title="Bill Scanner">
       <p style={{ fontSize: 13, color: "#475569", margin: "0 0 6px", lineHeight: 1.6 }}>
-        Upload a bill: a PDF, a photo or a screenshot. VaultAI reads it, you check the details, and nothing is saved until you confirm.
+        Upload a bill: a PDF, a photo, a screenshot or a handwritten bill. VaultAI reads it, you check the details, and nothing is saved until you confirm.
       </p>
-      <p style={{ fontSize: 12, color: "#475569", margin: "0 0 24px" }}>
-        🔒 The file is read in memory and then discarded. Only the extracted details are kept, and you can delete them any time.
+      <p style={{ fontSize: 12, color: "#475569", margin: "0 0 24px", lineHeight: 1.6 }}>
+        🔒 Your file is never stored. A PDF with its own text is read on our server. Photos and scans are sent to our AI provider (Groq) to be read, then discarded. Only the extracted details are kept, and you can delete them any time. Handwriting can be misread, so always check the amounts.
       </p>
 
       {saved !== null && (

@@ -2,12 +2,6 @@ FROM python:3.11-slim
 
 WORKDIR /code
 
-# Tesseract OCR engine (V5 bill scanner), English only. pytesseract is just a wrapper
-# around this program, so it must exist in the image.
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng \
-    && rm -rf /var/lib/apt/lists/*
-
 # Install torch CPU-only first (smaller)
 RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
 

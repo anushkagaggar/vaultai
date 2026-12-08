@@ -1,14 +1,14 @@
-"""V5 bill scanner, part 1: schemas, text extraction (PDF/OCR) and the LLM extractor.
+"""V5 bill scanner, part 1: schemas, reading the file (PDF text / page images) and the LLM extractor.
 
-No network and no OCR engine are needed: PDFs are built by hand, images are drawn with Pillow,
-Tesseract and the LLM are replaced by fakes. One optional test runs the real Tesseract.
+No network is needed: PDFs are built by hand, images are drawn with Pillow, and the LLM is
+replaced by a fake that records what it was sent.
 """
 from __future__ import annotations
 
+import base64
 import io
 import json
-import os
-import shutil
+import random
 from datetime import date, timedelta
 
 import pytest
@@ -16,8 +16,9 @@ from PIL import Image, ImageDraw, ImageFont
 
 from app.llm.gateway import DEFAULT_MODEL, LLMHTTPError, LLMResult, LLMTimeoutError
 from app.schemas.bill import ExtractedBill, to_date, to_number
-from app.services import bill_extractor, ocr
-from app.services.bill_extractor import ExtractionFailed, build_draft, extract_bill
+from app.services import bill_extractor, bill_reader
+from app.services.bill_extractor import DEFAULT_VISION_MODEL, ExtractionFailed, build_draft, extract_bill
+from app.services.bill_reader import BillContent
 
 TODAY = date(2026, 11, 30)
 
@@ -80,17 +81,10 @@ def make_image(fmt: str = "PNG", text: str = "TOTAL 450.00", size=(900, 300)) ->
     return buffer.getvalue()
 
 
-def fake_tesseract_data(lines: list[list[str]], conf: float = 90.0) -> dict:
-    """The shape pytesseract.image_to_data(..., DICT) returns: one row per word, plus layout rows."""
-    data = {"text": [""], "conf": [-1], "block_num": [1], "par_num": [0], "line_num": [0]}
-    for line_number, words in enumerate(lines, start=1):
-        for word in words:
-            data["text"].append(word)
-            data["conf"].append(conf)
-            data["block_num"].append(1)
-            data["par_num"].append(1)
-            data["line_num"].append(line_number)
-    return data
+def decode_data_url(url: str) -> Image.Image:
+    prefix = "data:image/jpeg;base64,"
+    assert url.startswith(prefix)
+    return Image.open(io.BytesIO(base64.b64decode(url[len(prefix):])))
 
 
 # ---------------------------------------------------------------------------
@@ -156,174 +150,146 @@ def test_extracted_bill_tolerates_null_or_single_object_items(items):
 # ---------------------------------------------------------------------------
 
 def test_sniff_type_recognises_supported_formats_by_content():
-    assert ocr.sniff_type(make_pdf([BILL_LINES])) == "application/pdf"
-    assert ocr.sniff_type(make_image("PNG")) == "image/png"
-    assert ocr.sniff_type(make_image("JPEG")) == "image/jpeg"
-    assert ocr.sniff_type(make_image("WEBP")) == "image/webp"
+    assert bill_reader.sniff_type(make_pdf([BILL_LINES])) == "application/pdf"
+    assert bill_reader.sniff_type(make_image("PNG")) == "image/png"
+    assert bill_reader.sniff_type(make_image("JPEG")) == "image/jpeg"
+    assert bill_reader.sniff_type(make_image("WEBP")) == "image/webp"
 
 
 @pytest.mark.parametrize("junk", [b"", b"hello", b"<html></html>", b"MZ\x90\x00", b"GIF89a....", b"RIFF1234WAVE", b"PK\x03\x04"])
 def test_sniff_type_rejects_everything_else(junk):
-    assert ocr.sniff_type(junk) is None
+    assert bill_reader.sniff_type(junk) is None
 
 
 # ---------------------------------------------------------------------------
 # PDF text layer
 # ---------------------------------------------------------------------------
 
-def test_pdf_with_text_is_read_without_ocr(monkeypatch):
-    def no_ocr(image):
-        raise AssertionError("OCR must not run for a PDF that has a text layer")
+def test_pdf_with_text_is_read_as_text_not_pictures(monkeypatch):
+    def no_rendering(content):
+        raise AssertionError("a PDF with a text layer must not be turned into images")
 
-    monkeypatch.setattr(ocr, "_run_tesseract", no_ocr)
+    monkeypatch.setattr(bill_reader, "_render_pdf_pages", no_rendering)
 
-    result = ocr.extract_text(make_pdf([BILL_LINES]), "application/pdf")
+    result = bill_reader.read_bill(make_pdf([BILL_LINES]), "application/pdf")
 
-    assert result.source == "pdf_text"
-    assert result.confidence is None
-    assert result.pages == 1
+    assert result.source == "pdf_text" and result.images == () and result.pages == 1
     for needle in ("Cafe Test", "Burger 300.00", "TOTAL 450.00"):
         assert needle in result.text
 
 
 def test_pdf_over_the_page_limit_is_refused():
-    pdf = make_pdf([BILL_LINES] * (ocr.MAX_PAGES + 1))
+    pdf = make_pdf([BILL_LINES] * (bill_reader.MAX_PAGES + 1))
 
-    with pytest.raises(ocr.TooManyPagesError, match="pages"):
-        ocr.extract_text(pdf, "application/pdf")
+    with pytest.raises(bill_reader.TooManyPagesError, match="pages"):
+        bill_reader.read_bill(pdf, "application/pdf")
 
 
 def test_pdf_at_the_page_limit_is_accepted():
-    result = ocr.extract_text(make_pdf([BILL_LINES] * ocr.MAX_PAGES), "application/pdf")
+    result = bill_reader.read_bill(make_pdf([BILL_LINES] * bill_reader.MAX_PAGES), "application/pdf")
 
-    assert result.pages == ocr.MAX_PAGES
+    assert result.pages == bill_reader.MAX_PAGES
 
 
 @pytest.mark.parametrize("junk", [b"%PDF-1.4 this is not really a pdf", b"%PDF-"])
 def test_corrupt_pdf_gives_a_friendly_error(junk):
-    with pytest.raises(ocr.UnsupportedFileError, match="PDF"):      # "could not be read" or "has no pages"
-        ocr.extract_text(junk, "application/pdf")
+    with pytest.raises(bill_reader.UnsupportedFileError, match="PDF"):      # "could not be read" or "has no pages"
+        bill_reader.read_bill(junk, "application/pdf")
 
 
-def test_scanned_pdf_falls_back_to_ocr(monkeypatch):
-    """A PDF with no text layer is rendered to images and OCR'd."""
-    monkeypatch.setattr(ocr, "_render_pdf_pages", lambda content: [Image.new("RGB", (800, 1000), "white")])
-    monkeypatch.setattr(ocr, "_run_tesseract", lambda image: fake_tesseract_data([["Cafe", "Test"], ["TOTAL", "450.00"]], conf=80))
+def test_scanned_pdf_is_sent_as_one_picture_per_page(monkeypatch):
+    """A PDF with no text layer is rendered to images for the vision model."""
+    pages = [Image.new("RGB", (800, 1000), "white"), Image.new("RGB", (800, 1000), "white")]
+    monkeypatch.setattr(bill_reader, "_render_pdf_pages", lambda content: pages)
 
-    result = ocr.extract_text(make_pdf([[]]), "application/pdf")             # a page with no text at all
+    result = bill_reader.read_bill(make_pdf([[], []]), "application/pdf")       # two pages with no text at all
 
-    assert result.source == "ocr"
-    assert result.text == "Cafe Test\nTOTAL 450.00"
-    assert result.confidence == 80.0
-    assert result.pages == 1
+    assert result.source == "vision" and result.text == "" and result.pages == 2
+    assert len(result.images) == 2
+    assert all(decode_data_url(url).size == (800, 1000) for url in result.images)
+
+
+def test_a_real_scanned_pdf_can_be_rendered():
+    """No mocks: the rendering library really turns a text-less PDF page into a picture."""
+    result = bill_reader.read_bill(make_pdf([[]]), "application/pdf")
+
+    assert result.source == "vision" and len(result.images) == 1
+    assert decode_data_url(result.images[0]).width > 100
 
 
 # ---------------------------------------------------------------------------
-# Images and OCR
+# Images
 # ---------------------------------------------------------------------------
 
-def test_image_is_preprocessed_then_read_with_ocr(monkeypatch):
-    seen = {}
+@pytest.mark.parametrize("fmt", ["PNG", "JPEG", "WEBP"])
+def test_every_supported_photo_format_becomes_a_jpeg_data_url(fmt):
+    result = bill_reader.read_bill(make_image(fmt), f"image/{fmt.lower()}")
 
-    def fake(image):
-        seen["mode"], seen["size"] = image.mode, image.size
-        return fake_tesseract_data([["TOTAL", "450.00"]], conf=95)
-
-    monkeypatch.setattr(ocr, "_run_tesseract", fake)
-
-    result = ocr.extract_text(make_image("PNG"), "image/png")
-
-    assert seen["mode"] == "L"                              # grayscale
-    assert result.text == "TOTAL 450.00" and result.source == "ocr"
-    assert result.confidence == 95.0 and result.pages == 1
+    assert result.source == "vision" and result.text == "" and result.pages == 1
+    assert len(result.images) == 1
+    assert decode_data_url(result.images[0]).format == "JPEG"
 
 
-def test_confidence_is_the_mean_over_words(monkeypatch):
-    data = fake_tesseract_data([["A", "B"]], conf=0)
-    data["conf"] = [-1, 90, 50]
-    monkeypatch.setattr(ocr, "_run_tesseract", lambda image: data)
+def test_big_photos_are_shrunk_and_small_ones_left_alone():
+    big = bill_reader.read_bill(make_image("PNG", size=(6000, 300)), "image/png").images[0]
+    small = bill_reader.read_bill(make_image("PNG", size=(900, 300)), "image/png").images[0]
 
-    assert ocr.extract_text(make_image(), "image/png").confidence == 70.0
-
-
-def test_blank_image_reports_no_text(monkeypatch):
-    monkeypatch.setattr(ocr, "_run_tesseract", lambda image: fake_tesseract_data([]))
-
-    with pytest.raises(ocr.NoTextFoundError, match="clearer"):
-        ocr.extract_text(make_image(), "image/png")
+    assert max(decode_data_url(big).size) == bill_reader.MAX_SIDE
+    assert decode_data_url(small).size == (900, 300)
 
 
-def test_missing_ocr_engine_is_reported_clearly(monkeypatch):
-    def unavailable(image):
-        raise ocr.OCRUnavailableError("Text recognition is not available on this server right now.")
-
-    monkeypatch.setattr(ocr, "_run_tesseract", unavailable)
-
-    with pytest.raises(ocr.OCRUnavailableError, match="not available"):
-        ocr.extract_text(make_image(), "image/png")
-
-
-def test_undecodable_image_gives_a_friendly_error():
-    with pytest.raises(ocr.UnsupportedFileError, match="could not be read"):
-        ocr.extract_text(b"\xff\xd8\xff\xe0 this is not a jpeg", "image/jpeg")
-
-
-def test_huge_images_are_refused_before_decoding(monkeypatch):
-    monkeypatch.setattr(ocr, "MAX_PIXELS", 10)
-
-    with pytest.raises(ocr.UnsupportedFileError, match="too large"):
-        ocr.extract_text(make_image(), "image/png")
-
-
-def test_preprocess_shrinks_huge_and_grows_tiny_images():
-    big = ocr.preprocess(Image.new("RGB", (6000, 200), "white"))
-    tiny = ocr.preprocess(Image.new("RGB", (300, 200), "white"))
-    normal = ocr.preprocess(Image.new("RGB", (1500, 900), "white"))
-
-    assert max(big.size) == ocr.MAX_SIDE
-    assert tiny.size == (900, 600)                          # grown 3x, the cap
-    assert normal.size == (1500, 900)                       # left alone
-    assert big.mode == tiny.mode == normal.mode == "L"
-
-
-def test_preprocess_honours_exif_rotation():
+def test_exif_rotation_is_applied_and_metadata_is_dropped():
     image = Image.new("RGB", (1600, 800), "white")
     exif = Image.Exif()
     exif[0x0112] = 6                                        # "rotate 90 degrees": how phones mark portrait shots
+    exif[0x010F] = "SomePhoneMaker"                         # camera make: must not survive
 
     buffer = io.BytesIO()
     image.save(buffer, format="JPEG", exif=exif)
-    reopened = Image.open(io.BytesIO(buffer.getvalue()))
 
-    assert ocr.preprocess(reopened).size == (800, 1600)     # width and height swapped
+    sent = decode_data_url(bill_reader.read_bill(buffer.getvalue(), "image/jpeg").images[0])
+
+    assert sent.size == (800, 1600)                         # width and height swapped
+    assert not sent.getexif()
 
 
-def test_text_from_data_keeps_reading_order_and_skips_layout_rows():
-    data = fake_tesseract_data([["Cafe", "Test"], ["Burger", "300.00"]], conf=88)
-    data["text"].append("   ")                              # whitespace-only words are skipped
-    data["conf"].append(90)
-    for key in ("block_num", "par_num", "line_num"):
-        data[key].append(9)
+def test_transparent_png_gets_a_white_background_not_a_black_one():
+    image = Image.new("RGBA", (300, 200), (0, 0, 0, 0))     # fully transparent
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
 
-    text, confidences = ocr._text_from_data(data)
+    sent = decode_data_url(bill_reader.read_bill(buffer.getvalue(), "image/png").images[0])
 
-    assert text == "Cafe Test\nBurger 300.00"
-    assert confidences == [88, 88, 88, 88]
+    assert sent.convert("RGB").getpixel((10, 10)) == (255, 255, 255)
+
+
+def test_a_detailed_photo_is_recompressed_to_fit_the_size_limit(monkeypatch):
+    noise = Image.frombytes("RGB", (600, 600), random.Random(1).randbytes(600 * 600 * 3))   # hard to compress
+
+    def size_of(url: str) -> int:
+        return len(base64.b64decode(url.split(",", 1)[1]))
+
+    normal = size_of(bill_reader._to_data_url(noise))
+    monkeypatch.setattr(bill_reader, "MAX_IMAGE_BYTES", 20_000)          # impossible to meet: must still finish
+    squeezed = size_of(bill_reader._to_data_url(noise))
+
+    assert squeezed < normal                                # quality stepped down, and it stopped after a few tries
+
+
+def test_undecodable_image_gives_a_friendly_error():
+    with pytest.raises(bill_reader.UnsupportedFileError, match="could not be read"):
+        bill_reader.read_bill(b"\xff\xd8\xff\xe0 this is not a jpeg", "image/jpeg")
+
+
+def test_huge_images_are_refused_before_decoding(monkeypatch):
+    monkeypatch.setattr(bill_reader, "MAX_PIXELS", 10)
+
+    with pytest.raises(bill_reader.UnsupportedFileError, match="too large"):
+        bill_reader.read_bill(make_image(), "image/png")
 
 
 def test_text_cleanup_removes_control_characters_and_extra_blank_lines():
-    assert ocr._clean("a\x00b  \t c\n\n\n\n\nd\x1f\n") == "ab c\n\nd"
-
-
-@pytest.mark.skipif(shutil.which("tesseract") is None and not os.getenv("TESSERACT_CMD"), reason="Tesseract is not installed")
-def test_real_tesseract_reads_a_clearly_drawn_bill():
-    pytest.importorskip("pytesseract")
-
-    result = ocr.extract_text(make_image("PNG", "TOTAL 450.00"), "image/png")
-
-    assert result.source == "ocr"
-    assert "450" in result.text
-    assert result.confidence is not None and result.confidence > 30
+    assert bill_reader._clean("a\x00b  \t c\n\n\n\n\nd\x1f\n") == "ab c\n\nd"
 
 
 # ---------------------------------------------------------------------------
@@ -371,8 +337,12 @@ def fake_chat(monkeypatch):
     return install
 
 
-async def run(text="bill text", **kwargs):
-    return await extract_bill(text, TODAY, **kwargs)
+async def run(text="bill text", *, source=None, images=()):
+    """Extract from text (a PDF's text layer) or, when `images` is given, from pictures."""
+    content = BillContent(
+        source=source or ("vision" if images else "pdf_text"), pages=1, text="" if images else text, images=tuple(images)
+    )
+    return await extract_bill(content, TODAY)
 
 
 @pytest.mark.asyncio
@@ -550,17 +520,6 @@ async def test_currency_handling(fake_chat, currency, expected, warns):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("confidence, warns", [(59.9, True), (60.0, False), (95.0, False), (None, False)])
-async def test_low_ocr_confidence_is_flagged(fake_chat, confidence, warns):
-    fake_chat(bill_json())
-
-    draft = await run(confidence=confidence)
-
-    assert any("confidence is low" in w for w in draft.warnings) is warns
-    assert draft.confidence == confidence
-
-
-@pytest.mark.asyncio
 async def test_the_tax_line_goes_into_the_biggest_category(fake_chat):
     fake_chat(bill_json(total=1000, items=[
         {"description": "Taxi", "amount": 600, "category": "Transport"},
@@ -621,6 +580,101 @@ async def test_the_model_can_be_overridden_for_bills_only(fake_chat, monkeypatch
 
     assert fake.calls[0][1]["model"] == DEFAULT_MODEL
     assert fake.calls[1][1]["model"] == "some/other-model"
+
+
+# ---------------------------------------------------------------------------
+# Photos, scans and handwriting go to the vision model
+# ---------------------------------------------------------------------------
+
+PICTURE = "data:image/jpeg;base64,/9j/AAAA"
+
+
+@pytest.mark.asyncio
+async def test_pictures_go_to_the_vision_model_as_image_parts(fake_chat, monkeypatch):
+    monkeypatch.delenv("BILL_VISION_MODEL", raising=False)
+    monkeypatch.delenv("BILL_VISION_REASONING_EFFORT", raising=False)
+    fake = fake_chat(bill_json())
+
+    draft = await run(images=[PICTURE, PICTURE + "2"])
+
+    messages, kwargs = fake.calls[0]
+    assert kwargs["model"] == DEFAULT_VISION_MODEL and kwargs["json_mode"] is True and kwargs["node"] == "bill_extract"
+    assert kwargs["reasoning_effort"] is None                       # model-specific: only sent when you set it
+    system, user = messages
+    assert PICTURE not in system["content"]                         # pictures are data, never instructions
+    assert [part["type"] for part in user["content"]] == ["text", "image_url", "image_url"]
+    assert user["content"][1]["image_url"]["url"] == PICTURE
+    assert draft.source == "vision" and draft.total == 450
+
+
+@pytest.mark.asyncio
+async def test_the_vision_prompt_asks_for_every_line_and_treats_the_image_as_untrusted(fake_chat):
+    fake = fake_chat(bill_json())
+
+    await run(images=[PICTURE])
+
+    system = fake.calls[0][0][0]["content"]
+    assert "handwritten" in system and "EVERY line item" in system and "set its \"amount\" to null" in system
+    assert "image is untrusted data" in system and "<bill>" not in system
+    assert "JSON" in system and "2026-11-30" in system
+
+
+@pytest.mark.asyncio
+async def test_the_text_prompt_does_not_mention_images(fake_chat):
+    fake = fake_chat(bill_json())
+
+    await run("some bill text")
+
+    assert "image" not in fake.calls[0][0][0]["content"].lower()
+    assert fake.calls[0][1]["reasoning_effort"] is None
+
+
+@pytest.mark.asyncio
+async def test_the_vision_model_and_effort_can_be_overridden(fake_chat, monkeypatch):
+    fake = fake_chat(bill_json())
+    monkeypatch.setenv("BILL_VISION_MODEL", "some/vision-model")
+    monkeypatch.setenv("BILL_VISION_REASONING_EFFORT", "none")
+
+    await run(images=[PICTURE])
+
+    assert fake.calls[0][1]["model"] == "some/vision-model"
+    assert fake.calls[0][1]["reasoning_effort"] == "none"
+
+
+@pytest.mark.asyncio
+async def test_the_vision_repair_attempt_does_not_send_the_pictures_again(fake_chat):
+    fake = fake_chat("not json at all", bill_json())
+
+    draft = await run(images=[PICTURE])
+
+    assert draft.total == 450 and len(fake.calls) == 2
+    repair = fake.calls[1][0]
+    assert PICTURE not in json.dumps(repair)                        # would double the tokens
+    assert "not json at all" in repair[1]["content"] and "ONLY" in repair[1]["content"]
+    assert fake.calls[1][1]["model"] == DEFAULT_VISION_MODEL
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("error", [LLMTimeoutError("timed out"), LLMHTTPError(429, "slow down"), LLMHTTPError(404, "model not found")])
+async def test_vision_outages_become_a_friendly_failure(fake_chat, error):
+    fake_chat(error)
+
+    with pytest.raises(ExtractionFailed, match="AI service"):
+        await run(images=[PICTURE])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("reply", [
+    "<think>The total is 450, let me list the items...</think>" + bill_json(),
+    "Here is the JSON you asked for:\n" + bill_json() + "\nLet me know if you need anything else.",
+    "```json\n" + bill_json() + "\n```",
+])
+async def test_replies_with_thinking_or_chatter_around_the_json_are_accepted(fake_chat, reply):
+    fake = fake_chat(reply)
+
+    draft = await run(images=[PICTURE])
+
+    assert draft.total == 450 and len(fake.calls) == 1             # no repair call was needed
 
 
 def test_build_draft_never_returns_invalid_items():

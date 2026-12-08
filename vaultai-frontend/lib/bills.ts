@@ -3,7 +3,7 @@
 import type { BillConfirmPayload, BillDraft } from "./backend";
 import { DEFAULT_CATEGORY } from "./categories";
 
-// ── Upload rules (mirror backend/app/routes/bills.py and services/ocr.py) ──────
+// ── Upload rules (mirror backend/app/routes/bills.py and services/bill_reader.py) ──────
 
 export const MAX_BILL_BYTES = 8 * 1024 * 1024;
 export const ACCEPT_ATTR = ".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp";
@@ -151,12 +151,4 @@ export function buildPayload(args: {
       predicted_category: row.predicted ?? undefined,
     })),
   };
-}
-
-// ── Short labels ───────────────────────────────────────────────────────────────
-
-export function confidenceTone(confidence: number): { color: string; bg: string; label: string } {
-  if (confidence >= 80) return { color: "#22C55E", bg: "rgba(34,197,94,0.12)", label: "Good" };
-  if (confidence >= 60) return { color: "#F59E0B", bg: "rgba(245,158,11,0.12)", label: "Fair" };
-  return { color: "#EF4444", bg: "rgba(239,68,68,0.12)", label: "Low" };
 }

@@ -90,13 +90,14 @@ LLM_FINISH = Counter(
 
 BILLS_PROCESSED = Counter(
     "vaultai_bills_total",
-    "Uploaded bills finished processing, by outcome (ready, failed) and how the text was read "
-    "(pdf_text, ocr, none when it failed before any text was read).",
+    "Uploaded bills finished processing, by outcome (ready, failed) and how the bill was read "
+    "(pdf_text = the PDF's own text, vision = a vision model read the pictures, "
+    "none = it failed before the file was read).",
     ["outcome", "source"],
 )
 BILL_PROCESSING_SECONDS = Histogram(
     "vaultai_bill_processing_seconds",
-    "Time from the end of the upload request to a finished draft (text extraction plus LLM).",
+    "Time from the end of the upload request to a finished draft (reading the file plus the LLM call).",
     ["source"],
     buckets=(0.5, 1, 2, 4, 8, 15, 30, 60, 120),
 )

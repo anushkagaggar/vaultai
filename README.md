@@ -45,6 +45,20 @@ pinned: false
 | V2 — Insight Engine | [`v2.0.0`](https://github.com/anushkagaggar/vaultai/releases/tag/v2.0.0) | Descriptive analytics + validation |
 | V3 — Strategy Lab | [`v3.0.0`](https://github.com/anushkagaggar/vaultai/releases/tag/v3.0.0) | Prescriptive planning + agent graph |
 | V4 — Ops Foundation | [`v4.0.0`](https://github.com/anushkagaggar/vaultai/releases/tag/v4.0.0) | LLM gateway, metrics, tracing, Redis, request IDs |
+| V5 — Bill Scanner | in development | Upload a bill (PDF, photo, handwritten), review, save as expenses |
+
+---
+
+## 🧾 Bill Scanner (V5)
+
+Upload a bill on the **Bills** page; VaultAI reads it, you check and edit the details, and nothing becomes an expense until you confirm.
+
+- **Two ways of reading, cheapest first.** A PDF with its own text layer (Swiggy, Amazon, utility e-bills) is read on the server with `pypdf` and only the text is sent to the LLM. Everything else (photos, screenshots, scanned PDFs, handwriting) is shrunk to a JPEG per page and read directly by a **Groq vision model**. There is no OCR engine in the image.
+- **Privacy.** The uploaded file is never stored, only its SHA-256 (to catch re-uploads), and neither is the text read from it. Photos and scans are sent to Groq to be read; the UI says so. Pictures are never sent to Langfuse (a placeholder is recorded instead), and prompts are redacted before tracing.
+- **Safety.** The model's reply is untrusted: it is parsed leniently, cleaned into a strict draft, and sanity-checked (item sum vs total, dates, currency). The bill itself is treated as data, not instructions.
+- **Review screen.** Editable lines, category dropdown, include/exclude, merge into one expense, warnings. Every category you change is recorded in `category_feedback`, the training data for the later category classifier.
+- **Limits.** 8 MB, 3 pages, JPG / PNG / WEBP / PDF, rate-limited per IP. The Groq free tier for the vision model is small (about 8K tokens per minute, so roughly one bill a minute); a busy minute returns a friendly "try again" message.
+- **Metrics.** `vaultai_bills_total{outcome,source}` and `vaultai_bill_processing_seconds{source}` (source is `pdf_text`, `vision` or `none`), plus a Bill scanner row on the Grafana dashboard.
 
 ---
 
@@ -609,6 +623,11 @@ QDRANT_API_KEY=your-qdrant-key
 # LLM (V4). Both are optional: these are the defaults.
 LLM_DEFAULT_MODEL=openai/gpt-oss-20b      # any Groq chat model id
 LLM_REASONING_EFFORT=low                  # low | medium | high. Sent automatically as "low" for gpt-oss models; never sent to other models unless set
+
+# Bill scanner (V5). Both optional: these are the defaults.
+BILL_EXTRACT_MODEL=                       # text model for PDFs with a text layer; empty = LLM_DEFAULT_MODEL
+BILL_VISION_MODEL=qwen/qwen3.8-27b        # Groq vision model for photos, scans and handwriting
+BILL_VISION_REASONING_EFFORT=             # only if the vision model supports it (for example none); empty = not sent
 
 # Tracing (V4, optional): keys are SECRETS. Without them tracing is off.
 LANGFUSE_PUBLIC_KEY=pk-lf-...

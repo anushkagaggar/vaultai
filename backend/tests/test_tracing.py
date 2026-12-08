@@ -193,6 +193,26 @@ def test_redact_messages_keeps_roles_and_redacts_content():
     ]
 
 
+def test_pictures_in_a_message_are_never_recorded():
+    """A bill photo is a whole document: only a placeholder may reach Langfuse, never the base64 data."""
+    secret_picture = "data:image/jpeg;base64," + "A" * 5000
+    messages = [
+        {"role": "system", "content": "Read the bill."},
+        {"role": "user", "content": [
+            {"type": "text", "text": "Extract it. Mail me at a@b.com"},
+            {"type": "image_url", "image_url": {"url": secret_picture}},
+            {"type": "something_new", "payload": secret_picture},
+        ]},
+    ]
+
+    result = redact_messages(messages)
+
+    assert result[0] == {"role": "system", "content": "Read the bill."}
+    content = result[1]["content"]
+    assert content == "Extract it. Mail me at [EMAIL]\n[image not recorded]\n[unsupported content part]"
+    assert "AAAA" not in str(result)
+
+
 def test_user_hash_is_stable_keyed_and_not_the_id(monkeypatch):
     monkeypatch.setenv("SECRET_KEY", "k1")
     first = user_hash(42)
@@ -551,6 +571,14 @@ def make_app() -> FastAPI:
     async def health():
         return {"ok": True}
 
+    @app.get("/bills/{bill_id}")
+    async def poll_bill(bill_id: int):
+        return {"id": bill_id}
+
+    @app.post("/bills/upload")
+    async def upload_bill():
+        return {"ok": True}
+
     return app
 
 
@@ -584,6 +612,19 @@ async def test_untraced_routes_and_preflights_create_no_span(fake):
         await client.options("/plans/1")
 
     assert fake.observations == []
+
+
+@pytest.mark.asyncio
+async def test_polling_a_bill_is_not_traced_but_uploading_one_is(fake):
+    """The page polls GET /bills/{id} every 2.5 s: that must not create a trace each time."""
+    async with http(make_app()) as client:
+        for _ in range(5):
+            assert (await client.get("/bills/7")).status_code == 200
+        assert fake.observations == []
+
+        assert (await client.post("/bills/upload")).status_code == 200
+
+    assert [span.name for span in fake.observations] == ["POST /bills/upload"]
 
 
 @pytest.mark.asyncio

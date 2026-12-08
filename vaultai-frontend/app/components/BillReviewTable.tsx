@@ -6,7 +6,6 @@ import { CATEGORIES } from "../../lib/categories";
 import {
   blankRow,
   buildPayload,
-  confidenceTone,
   dominantCategory,
   formatRupees,
   includedRows,
@@ -80,8 +79,6 @@ export function BillReviewTable({
     onConfirm(buildPayload({ rows, merchant, billDate, merge, mergeCategory }));
   };
 
-  const tone = draft.confidence != null ? confidenceTone(draft.confidence) : null;
-
   return (
     <div style={{ background: "#1A1D27", border: "1px solid #2E3248", borderRadius: 12, padding: 20 }}>
       {/* Header: what was read */}
@@ -92,11 +89,7 @@ export function BillReviewTable({
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           {draft.source === "pdf_text" && <Pill color="#22C55E" bg="rgba(34,197,94,0.12)">Read from the PDF&apos;s own text</Pill>}
-          {tone && draft.confidence != null && (
-            <Pill color={tone.color} bg={tone.bg}>
-              Text recognition: {tone.label} ({Math.round(draft.confidence)}%)
-            </Pill>
-          )}
+          {draft.source === "vision" && <Pill color="#F59E0B" bg="rgba(245,158,11,0.12)">Read from the picture by AI: check each line</Pill>}
         </div>
       </div>
 
