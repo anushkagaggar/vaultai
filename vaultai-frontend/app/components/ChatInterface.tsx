@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { sendChatMessage, deleteExpense, parseExpenseText, ApiError } from '../../lib/backend';
 import type { ExpenseDraft } from '../../lib/backend';
-import { isExpenseMessage, parseExpenseFallback } from '../../lib/expenseIntent';
+import { isExpenseMessage, mentionsAmount, parseExpenseFallback } from '../../lib/expenseIntent';
 import { VoiceButton } from './VoiceButton';
 import { ExpenseConfirmCard } from './ExpenseConfirmCard';
 import { savePlanRef } from '../../app/plans/page';
@@ -414,7 +414,12 @@ export default function ChatInterface() {
           return;
         }
 
-        // 422 but no parseable field list — unrecognised intent
+        // 422 but no parseable field list — unrecognised intent.
+        // A message with an amount that the plan router cannot place is most likely an expense in words we did
+        // not list (a new phrasing, another language), so try the expense reader before giving up.
+        if (mentionsAmount(payload.message) && await offerExpenseDrafts(payload.message, loadingId, true)) {
+          return;
+        }
         patchMsg(loadingId, {
           status: 'error',
           text:   e.detail ?? 'Could not understand the request. Try being more specific.',
@@ -450,6 +455,44 @@ export default function ChatInterface() {
     }
   }
 
+  // ── expenses: read the sentence into drafts and show the confirm card ─────
+
+  // Returns true if the message was handled (a card, or an error message, is on screen).
+  // With `quietIfNone` it returns false and shows nothing when no expense was found, so the caller can show its own message.
+  async function offerExpenseDrafts(text: string, loadingId: string, quietIfNone = false): Promise<boolean> {
+    let drafts: ExpenseDraft[] = [];
+    let aiAvailable = true;
+    try {
+      drafts = (await parseExpenseText(text)).drafts;
+    } catch (err: unknown) {
+      const e = err as ApiError;
+      if (e.status === 401) { router.push('/auth'); return true; }
+      aiAvailable = false;                              // AI unreachable: fall back to the simple parser
+      const fallback = parseExpenseFallback(text);
+      drafts = fallback ? [fallback] : [];
+    }
+
+    if (drafts.length === 0) {
+      if (quietIfNone) return false;
+      patchMsg(loadingId, {
+        status: 'error',
+        text:   aiAvailable
+          ? "I couldn't find an expense in that. Try: \"Spent 450 on groceries yesterday\""
+          : "Couldn't extract expense details. Try: \"Add ₹500 for Groceries on 25/12/2025\"",
+      });
+      return true;
+    }
+
+    patchMsg(loadingId, {
+      status: undefined,
+      text:   drafts.length === 1
+        ? 'Please check this expense, change anything that is wrong, then save it.'
+        : `I found ${drafts.length} expenses. Please check them, then save.`,
+      drafts,
+    });
+    return true;
+  }
+
   // ── handle user sending a message ────────────────────────────────────────
 
   async function handleSend(text: string) {
@@ -464,35 +507,7 @@ export default function ChatInterface() {
     // The AI reads the sentence into drafts, the user checks them on a card, and only then are they saved.
     if (isExpenseMessage(text)) {
       try {
-        let drafts: ExpenseDraft[] = [];
-        let aiAvailable = true;
-        try {
-          drafts = (await parseExpenseText(text)).drafts;
-        } catch (err: unknown) {
-          const e = err as ApiError;
-          if (e.status === 401) { router.push('/auth'); return; }
-          aiAvailable = false;                          // AI unreachable: fall back to the simple parser
-          const fallback = parseExpenseFallback(text);
-          drafts = fallback ? [fallback] : [];
-        }
-
-        if (drafts.length === 0) {
-          patchMsg(loadingId, {
-            status: 'error',
-            text:   aiAvailable
-              ? "I couldn't find an expense in that. Try: \"Spent 450 on groceries yesterday\""
-              : "Couldn't extract expense details. Try: \"Add ₹500 for Groceries on 25/12/2025\"",
-          });
-          return;
-        }
-
-        patchMsg(loadingId, {
-          status: undefined,
-          text:   drafts.length === 1
-            ? 'Please check this expense, change anything that is wrong, then save it.'
-            : `I found ${drafts.length} expenses. Please check them, then save.`,
-          drafts,
-        });
+        await offerExpenseDrafts(text, loadingId);
       } finally {
         setIsLoading(false);
       }

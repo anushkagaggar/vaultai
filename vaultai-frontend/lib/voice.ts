@@ -7,8 +7,12 @@ export const MIN_AUDIO_BYTES = 1000;
 export type VoiceLanguage = "auto" | "en" | "hi";
 export const LANGUAGE_STORAGE_KEY = "vaultai_voice_lang";
 
+// English is the default: automatic detection is unreliable on short clips with an Indian accent (it once heard
+// an English sentence as Icelandic), so people opt in to Hindi or Auto.
+export const DEFAULT_LANGUAGE: VoiceLanguage = "en";
+
 export const LANGUAGE_OPTIONS: { value: VoiceLanguage; label: string }[] = [
-  { value: "auto", label: "Auto" },
+  { value: "auto", label: "Auto-detect" },
   { value: "en", label: "English" },
   { value: "hi", label: "हिन्दी" },
 ];

@@ -317,3 +317,97 @@ async def test_the_whole_path_works_against_a_mocked_groq(monkeypatch):
 
     assert response.status_code == 200, response.text
     assert json.loads(response.text)["text"] == "spent 450 on groceries yesterday"
+
+
+# ---------------------------------------------------------------------------
+# Language handling (auto-detect once answered "icelandic" for an English sentence)
+# ---------------------------------------------------------------------------
+
+def form_fields(body: bytes) -> dict[str, str]:
+    """name -> value for the simple text fields of a multipart body (the file part is skipped)."""
+    fields = {}
+    for part in body.split(b"\r\n--")[0:]:
+        if b'name="' in part and b"filename=" not in part:
+            name = part.split(b'name="', 1)[1].split(b'"', 1)[0].decode()
+            fields[name] = part.split(b"\r\n\r\n", 1)[1].split(b"\r\n", 1)[0].decode("utf-8")
+    return fields
+
+
+async def test_every_request_carries_the_expense_vocabulary_prompt():
+    seen = []
+
+    def handler(request):
+        seen.append(form_fields(request.read()))
+        return ok_reply()
+
+    client = groq_client(handler)
+    await transcribe(WEBM, "webm", "audio/webm", "en", client=client)
+    await transcribe(WEBM, "webm", "audio/webm", "hi", client=client)
+
+    assert "Add 1200 rupees" in seen[0]["prompt"]
+    assert "रुपये" in seen[1]["prompt"] and seen[1]["language"] == "hi"
+
+
+async def test_a_wrong_auto_detected_language_is_redone_as_english():
+    seen = []
+
+    def handler(request):
+        fields = form_fields(request.read())
+        seen.append(fields.get("language"))
+        if "language" not in fields:
+            return ok_reply("Sem fór þess spyr og gíl", language="icelandic")
+        return ok_reply("spent 450 on groceries yesterday", language="english")
+
+    result = await transcribe(WEBM, "webm", "audio/webm", None, client=groq_client(handler))
+
+    assert seen == [None, "en"]
+    assert result.text == "spent 450 on groceries yesterday" and result.language == "english"
+
+
+async def test_hindi_labelled_as_urdu_is_redone_as_hindi():
+    seen = []
+
+    def handler(request):
+        fields = form_fields(request.read())
+        seen.append(fields.get("language"))
+        return ok_reply("x", language="urdu") if "language" not in fields else ok_reply("150 रुपये", language="hindi")
+
+    result = await transcribe(WEBM, "webm", "audio/webm", None, client=groq_client(handler))
+
+    assert seen == [None, "hi"] and result.language == "hindi"
+
+
+@pytest.mark.parametrize("detected", ["english", "hindi"])
+async def test_a_good_auto_detection_is_not_repeated(detected):
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        return ok_reply(language=detected)
+
+    await transcribe(WEBM, "webm", "audio/webm", None, client=groq_client(handler))
+
+    assert len(calls) == 1
+
+
+async def test_a_chosen_language_is_never_second_guessed():
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        return ok_reply(language="icelandic")
+
+    await transcribe(WEBM, "webm", "audio/webm", "en", client=groq_client(handler))
+
+    assert len(calls) == 1
+
+
+async def test_the_audio_of_both_attempts_counts_toward_the_quota():
+    before = sample("vaultai_stt_audio_seconds_total")
+
+    def handler(request):
+        return ok_reply(duration=2.0, language="icelandic") if "language" not in form_fields(request.read()) else ok_reply(duration=2.0)
+
+    await transcribe(WEBM, "webm", "audio/webm", None, client=groq_client(handler))
+
+    assert sample("vaultai_stt_audio_seconds_total") == pytest.approx(before + 4.0)

@@ -32,6 +32,19 @@ NO_SPEECH_THRESHOLD = 0.8       # Whisper invents text ("Thank you.") for silenc
 
 _RETRYABLE_STATUS = {500, 502, 503, 504}
 
+# Whisper continues in the style of a short "prompt". Showing it what an expense sentence looks like makes it
+# keep words such as "add" and write amounts as digits ("450", not "four fifty" or "4.50"). Kept well under its limit.
+PROMPT_DEFAULT = (
+    "Expense log. Spent 450 rupees on groceries yesterday. Add 1200 rupees for electricity bill. "
+    "Paid 150 rupees for auto today. Bought medicine for 300 rupees."
+)
+PROMPT_HINDI = "खर्च जोड़ो। कल किराने पर 450 रुपये खर्च किए। बिजली के बिल के लिए 1200 रुपये जोड़ो। आज ऑटो में 150 रुपये दिए।"
+
+# Language auto-detection is unreliable on short clips with an Indian accent (it has answered "icelandic").
+# When it picks anything outside this set the clip is transcribed again with the language forced.
+EXPECTED_LANGUAGES = frozenset({"english", "hindi"})
+REDETECT_AS = {"urdu": "hi"}            # Hindi speech is sometimes labelled Urdu; every other wrong guess becomes English
+
 
 class STTError(Exception):
     """Transcription failed. str(exc) is safe to show to the user; `status_code` is the HTTP status to answer with."""
@@ -102,6 +115,57 @@ async def _post(client: httpx.AsyncClient, files: dict, data: dict, headers: dic
     raise STTError("Could not reach the transcription service. Please try again.") from last_error
 
 
+async def _request(
+    client: Optional[httpx.AsyncClient],
+    content: bytes,
+    ext: str,
+    mime: str,
+    language: Optional[str],
+    model: str,
+    headers: dict,
+) -> dict:
+    """One call to Whisper. Returns the reply body; raises STTError for every kind of failure."""
+    started = time.perf_counter()
+    data = {
+        "model": model,
+        "response_format": "verbose_json",
+        "temperature": "0",
+        "prompt": PROMPT_HINDI if language == "hi" else PROMPT_DEFAULT,
+    }
+    if language in LANGUAGES:
+        data["language"] = language
+    files = {"file": (f"audio.{ext}", content, mime)}
+
+    if client is not None:
+        response = await _post(client, files, data, headers)
+    else:
+        async with httpx.AsyncClient(timeout=TIMEOUT_S) as owned:
+            response = await _post(owned, files, data, headers)
+
+    elapsed = time.perf_counter() - started
+    STT_SECONDS.observe(elapsed)
+    logger.info("stt model=%s lang=%s http=%d bytes=%d elapsed=%.2fs", model, language or "auto", response.status_code, len(content), elapsed)
+
+    if response.status_code == 429:
+        raise STTError("Voice input is busy right now. Please wait a minute and try again.", 429)
+    if response.status_code in (400, 413, 422):
+        raise STTError("That recording could not be read. Please try recording again.", 422)
+    if response.status_code >= 400:
+        raise STTError("The transcription service is unavailable. Please try again or type your message.")
+
+    try:
+        body = response.json()
+    except ValueError as exc:
+        raise STTError("The transcription service sent an unreadable reply. Please try again.") from exc
+    if not isinstance(body, dict):
+        raise STTError("The transcription service sent an unreadable reply. Please try again.")
+
+    duration = body.get("duration")
+    if isinstance(duration, (int, float)):
+        STT_AUDIO_SECONDS.inc(duration)             # compare with Groq's audio-seconds-per-hour limit
+    return body
+
+
 async def transcribe(
     content: bytes,
     ext: str,
@@ -111,7 +175,6 @@ async def transcribe(
     client: Optional[httpx.AsyncClient] = None,
 ) -> Transcript:
     """Transcribe one clip. `ext` and `mime` come from sniff_audio. Raises STTError."""
-    started = time.perf_counter()
     try:
         api_key = _get_api_key()
     except LLMConfigError as exc:
@@ -120,54 +183,33 @@ async def transcribe(
         raise STTError("Voice input is not available right now.") from exc
 
     model = os.getenv("STT_MODEL") or DEFAULT_STT_MODEL
-    data = {"model": model, "response_format": "verbose_json", "temperature": "0"}
-    if language in LANGUAGES:
-        data["language"] = language
-    files = {"file": (f"audio.{ext}", content, mime)}
     headers = {"Authorization": f"Bearer {api_key}"}
+    hint = language if language in LANGUAGES else None
 
     try:
-        if client is not None:
-            response = await _post(client, files, data, headers)
-        else:
-            async with httpx.AsyncClient(timeout=TIMEOUT_S) as owned:
-                response = await _post(owned, files, data, headers)
+        body = await _request(client, content, ext, mime, hint, model, headers)
 
-        elapsed = time.perf_counter() - started
-        STT_SECONDS.observe(elapsed)
-        logger.info("stt model=%s http=%d bytes=%d elapsed=%.2fs", model, response.status_code, len(content), elapsed)
+        detected = body.get("language")
+        detected = detected.lower() if isinstance(detected, str) else None
+        if hint is None and detected is not None and detected not in EXPECTED_LANGUAGES:
+            forced = REDETECT_AS.get(detected, "en")
+            logger.info("stt auto-detect answered %r; transcribing again as %s", detected, forced)
+            body = await _request(client, content, ext, mime, forced, model, headers)
+            detected = body.get("language")
+            detected = detected.lower() if isinstance(detected, str) else None
 
-        if response.status_code == 429:
-            raise STTError("Voice input is busy right now. Please wait a minute and try again.", 429)
-        if response.status_code in (400, 413, 422):
-            raise STTError("That recording could not be read. Please try recording again.", 422)
-        if response.status_code >= 400:
-            raise STTError("The transcription service is unavailable. Please try again or type your message.")
-
-        try:
-            body = response.json()
-        except ValueError as exc:
-            raise STTError("The transcription service sent an unreadable reply. Please try again.") from exc
-
-        text = body.get("text") if isinstance(body, dict) else None
+        text = body.get("text")
         text = text.strip() if isinstance(text, str) else ""
-        duration = body.get("duration") if isinstance(body, dict) else None
+        duration = body.get("duration")
         duration = float(duration) if isinstance(duration, (int, float)) else None
-        if duration is not None:
-            STT_AUDIO_SECONDS.inc(duration)         # compare with Groq's audio-seconds-per-hour limit
 
         if duration is not None and duration > MAX_AUDIO_SECONDS:
             raise STTError(f"That recording is too long (limit {MAX_AUDIO_SECONDS - 5} seconds).", 413)
         if not text or _no_speech(body.get("segments")):
             raise STTError("I could not hear any speech. Please try again, closer to the microphone.", 422)
 
-        language_name = body.get("language")
         STT_REQUESTS.labels("ok").inc()
-        return Transcript(
-            text=text,
-            language=language_name.lower() if isinstance(language_name, str) else None,
-            duration=duration,
-        )
+        return Transcript(text=text, language=detected, duration=duration)
     except STTError as exc:
         STT_REQUESTS.labels("failed").inc()
         logger.info("stt failed: %s", exc)

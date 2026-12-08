@@ -21,13 +21,18 @@ const CATEGORY_KEYWORDS: Record<string, string> = {
 };
 
 // Words that mean "this is a planning question", whatever else the message says.
-const PLAN_WORDS = /\b(budget|invest|investment|investing|goal|plan|simulate|what.?if|save|saving|savings|afford|emergency fund|debt|loan|emi|retire|retirement|income|salary)\b/i;
+const PLAN_WORDS = /\b(budget|invest|investment|investing|goal|plan|simulate|what.?if|save|saving|savings|afford|emergency fund|debt|loan|emi|retire|retirement|income|salary)\b|बजट|निवेश|लक्ष्य|बचत|योजना|कर्ज|लोन/i;
 
 // Something was spent or should be recorded. Devanagari words sit outside \b because \b only understands ASCII letters.
-const ACTION_WORDS = /\b(add|log|logged|record|recorded|spent|spend|bought|purchased|paid|kharch|kharcha|kharche|diye|diya|liye)\b|खर्च|ख़र्च|खरीद|दिए|दिया|लिए/i;
+const ACTION_WORDS = /\b(add|log|logged|record|recorded|spent|spend|bought|purchased|paid|kharch|kharcha|kharche|diye|diya|liye|jodo|jod|daalo|dalo|likho|darj)\b|खर्च|ख़र्च|खरीद|दिए|दिया|लिए|आड|ऐड|एड|जोड़|दर्ज|लिख|डाल/i;
 
 // A number: digits, Devanagari digits, or a spoken magnitude (Whisper sometimes writes numbers out).
 const HAS_AMOUNT = /\d|[०-९]|\b(hundred|thousand|lakh|hazaar|hazar|sau)\b|हज़ार|हजार|सौ|लाख/i;
+
+/** True if the message mentions an amount at all (used as a safety net when the plan router cannot place a message). */
+export function mentionsAmount(text: string): boolean {
+  return HAS_AMOUNT.test(text);
+}
 
 export function isExpenseMessage(text: string): boolean {
   return ACTION_WORDS.test(text) && HAS_AMOUNT.test(text) && !PLAN_WORDS.test(text);

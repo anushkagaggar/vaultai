@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Mic, Square } from "lucide-react";
 import { ApiError, transcribeAudio } from "../../lib/backend";
 import {
+  DEFAULT_LANGUAGE,
   LANGUAGE_OPTIONS,
   LANGUAGE_STORAGE_KEY,
   MAX_RECORD_SECONDS,
@@ -36,7 +37,7 @@ export function VoiceButton({
 }) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [seconds, setSeconds] = useState(0);
-  const [language, setLanguage] = useState<VoiceLanguage>("auto");
+  const [language, setLanguage] = useState<VoiceLanguage>(DEFAULT_LANGUAGE);
 
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -44,7 +45,7 @@ export function VoiceButton({
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const startedAtRef = useRef(0);
   const discardRef = useRef(false);          // set when the page goes away: drop the recording instead of sending it
-  const languageRef = useRef<VoiceLanguage>("auto");
+  const languageRef = useRef<VoiceLanguage>(DEFAULT_LANGUAGE);
 
   useEffect(() => {
     const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY);
@@ -177,7 +178,7 @@ export function VoiceButton({
             languageRef.current = value;
             localStorage.setItem(LANGUAGE_STORAGE_KEY, value);
           }}
-          title="Language you will speak (Auto works for most people)"
+          title="Language you will speak. English also suits Hinglish said in English words; pick हिन्दी if you speak Hindi."
           aria-label="Voice language"
           style={{ height: 44, background: "#1A1D27", border: "1px solid #2E3248", borderRadius: 10, color: "#94A3B8", fontSize: 12, padding: "0 6px", colorScheme: "dark" }}
         >
