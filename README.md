@@ -8,34 +8,36 @@ app_file: app.py
 pinned: false
 ---
 
-# VaultAI V4 🔐
+# VaultAI V5 🔐
 
-**Intelligent Financial Strategy Platform — Plan, Invest, Simulate**
+**Intelligent Financial Strategy Platform — Track, Scan, Plan, Invest, Simulate**
 
-> V4 is live. It adds the operations layer (metrics, tracing, Redis, request IDs, one LLM gateway) underneath the V3 product. V3 and V2 docs are preserved below.
+> V5 adds the **Bill Scanner**: upload a PDF, a photo or a handwritten bill, check what was read, and save it as expenses. It sits on the V4 operations layer (metrics, tracing, Redis, request IDs, one LLM gateway) and the V3 strategy product. V3 and V2 documentation is kept below.
 
 ## 📋 Table of Contents
 
 - [Overview](#overview)
-- [What's New in V4](#whats-new-in-v4)
-- [Operations & Observability (V4)](#operations--observability-v4)
-- [What's New in V3](#whats-new-in-v3)
-- [V3 Architecture](#v3-architecture)
-- [Tech Stack (V4)](#tech-stack-v4)
-- [V3 Project Structure](#v3-project-structure)
-- [V3 API Reference](#v3-api-reference)
-- [V3 Features](#v3-features)
+- [What's New in V5 — Bill Scanner](#whats-new-in-v5--bill-scanner)
+- [What's New in V4 — Ops Foundation](#whats-new-in-v4--ops-foundation)
+- [What's New in V3 — Strategy Lab](#whats-new-in-v3--strategy-lab)
+- [Architecture](#architecture)
+- [Tech Stack](#tech-stack)
+- [Project Structure](#project-structure)
+- [User Guide — Run Everything](#user-guide--run-everything)
+- [API Reference](#api-reference)
+- [Features](#features)
+- [Operations & Observability](#operations--observability)
 - [Deployment](#deployment)
-- [V3 Development Phases](#v3-development-phases)
+- [Development Phases (V3)](#development-phases-v3)
 - [Challenges & Solutions](#challenges--solutions)
 - [V2 Reference](#v2-reference)
-- [Installation](#installation)
+- [Testing](#testing)
 
 ---
 
 ## 🎯 Overview
 
-**VaultAI V3** evolves from a reactive insight engine into a **prescriptive strategy platform**. Where V2 told you *what happened*, V3 tells you *what to do* — generating validated budget plans, investment allocations, and goal projections powered by a LangGraph agent with an LLM-backed explanation layer.
+VaultAI started as a secure expense ledger (V1), became a validated insight engine (V2), then a prescriptive strategy platform (V3) where a LangGraph agent turns your spending into budget, investment and goal plans. V4 made the backend measurable and resilient. V5 removes the typing: you scan a bill and VaultAI turns it into expenses you review first.
 
 ### Version History
 
@@ -45,192 +47,219 @@ pinned: false
 | V2 — Insight Engine | [`v2.0.0`](https://github.com/anushkagaggar/vaultai/releases/tag/v2.0.0) | Descriptive analytics + validation |
 | V3 — Strategy Lab | [`v3.0.0`](https://github.com/anushkagaggar/vaultai/releases/tag/v3.0.0) | Prescriptive planning + agent graph |
 | V4 — Ops Foundation | [`v4.0.0`](https://github.com/anushkagaggar/vaultai/releases/tag/v4.0.0) | LLM gateway, metrics, tracing, Redis, request IDs |
-| V5 — Bill Scanner | in development | Upload a bill (PDF, photo, handwritten), review, save as expenses |
+| V5 — Bill Scanner | in development (branch `dev-v5`) | PDF / photo / handwritten bills → reviewed expenses |
 
 ---
 
-## 🧾 Bill Scanner (V5)
+## 🧾 What's New in V5 — Bill Scanner
 
-Upload a bill on the **Bills** page; VaultAI reads it, you check and edit the details, and nothing becomes an expense until you confirm.
+Open **Bills** in the sidebar, upload a bill, wait a few seconds, check the lines VaultAI read, fix anything wrong, and press **Save**. Nothing becomes an expense until you confirm.
 
-- **Two ways of reading, cheapest first.** A PDF with its own text layer (Swiggy, Amazon, utility e-bills) is read on the server with `pypdf` and only the text is sent to the LLM. Everything else (photos, screenshots, scanned PDFs, handwriting) is shrunk to a JPEG per page and read directly by a **Groq vision model**. There is no OCR engine in the image.
-- **Privacy.** The uploaded file is never stored, only its SHA-256 (to catch re-uploads), and neither is the text read from it. Photos and scans are sent to Groq to be read; the UI says so. Pictures are never sent to Langfuse (a placeholder is recorded instead), and prompts are redacted before tracing.
-- **Safety.** The model's reply is untrusted: it is parsed leniently, cleaned into a strict draft, and sanity-checked (item sum vs total, dates, currency). The bill itself is treated as data, not instructions.
-- **Review screen.** Editable lines, category dropdown, include/exclude, merge into one expense, warnings. Every category you change is recorded in `category_feedback`, the training data for the later category classifier.
-- **Limits.** 8 MB, 3 pages, JPG / PNG / WEBP / PDF, rate-limited per IP. The Groq free tier for the vision model is small (about 8K tokens per minute, so roughly one bill a minute); a busy minute returns a friendly "try again" message.
-- **Metrics.** `vaultai_bills_total{outcome,source}` and `vaultai_bill_processing_seconds{source}` (source is `pdf_text`, `vision` or `none`), plus a Bill scanner row on the Grafana dashboard.
+### Characteristics
+
+- **Accepted files:** PDF, JPG, PNG, WEBP up to 8 MB and 3 pages. The file type is decided from the file's first bytes, never from its name or the browser's claim, so a renamed `.exe` is rejected with `415`.
+- **Two ways of reading, cheapest first.**
+  1. A **PDF with its own text layer** (Swiggy, Amazon, utility e-bills) is read on the server with `pypdf`. Only that text goes to the LLM.
+  2. **Everything else** (photos, screenshots, scanned PDFs, handwriting) is shrunk to a JPEG per page and read directly by a **Groq vision model**. There is no OCR engine in the image.
+- **Handled in the background.** Upload returns `202` at once; the page polls `GET /bills/{id}` every 2.5 s with a progress card. A bill still "processing" after 120 s is marked failed (the worker may have died), and the page gives up polling after 150 s.
+- **Duplicate detection.** The SHA-256 of the file is stored per user. Uploading the same file again returns the earlier result (`duplicate: true`) instead of paying for another AI call. A *failed* bill is replaced on re-upload, because the file was not kept and could not be retried otherwise. Two simultaneous identical uploads are resolved by a unique constraint.
+- **The model's answer is untrusted.** It is parsed leniently (code fences, `<think>` notes, chatter around the JSON, numbers like `"₹1,200.50"`, dates like `"20/11/26"`), then cleaned into a strict draft. One repair attempt is made if the JSON is unusable; after that the bill fails with a friendly message.
+- **Sanity checks with visible warnings.** Items vs bill total (a missing difference is added as a visible *Taxes and charges* line, items above the total warn about discounts), zero / negative / missing amounts ignored with a count, unusual dates (more than 400 days old or in the future), non-INR currency, no amounts found.
+- **Review screen.** Editable description, amount and category per line, include / exclude checkbox, remove a line, add a line, merchant and bill date, "save as one expense" (merge), selected total vs bill total, and warnings. Amounts are text inputs with a decimal keypad so `₹450` works.
+- **Confirm is all-or-nothing.** All chosen lines become expenses in one transaction (stored like manual entries, with `extra_data = {source: "bill", bill_id, merchant}`); if anything fails nothing is saved and the bill stays reviewable. Confirming twice is refused (`409`).
+- **Learns from corrections.** Every category you change is saved in `category_feedback` (text, predicted, final). This is the training data for the planned V8 category classifier.
+- **Privacy.** The uploaded file is never stored, only its hash; the text read from it is not stored either. PDFs with a text layer never leave the server as a file. Photos and scans are sent to Groq to be read, and the Bills page says so. Pictures are **never** sent to Langfuse (a placeholder is recorded) and prompts are redacted before tracing.
+- **Isolation and limits.** Every action on someone else's bill returns `404`. Deleting a bill keeps the expenses you already saved from it. Uploads are rate-limited per IP.
+- **Observable.** `vaultai_bills_total{outcome,source}` and `vaultai_bill_processing_seconds{source}` (`source` is `pdf_text`, `vision` or `none`), the `bill_extract` LLM node in the LLM metrics, a Bill scanner row in Grafana, and a `POST /bills/upload` trace in Langfuse containing the `bill_extract` generation. Polling requests are deliberately not traced.
+
+### Pipeline
+
+```
+Browser (Bills page)
+   │  POST /bills/upload  (multipart)           returns 202 at once
+   ▼
+┌──────────────────────── FastAPI ─────────────────────────────┐
+│ size check (≤ 8 MB) → sniff type from bytes → SHA-256        │
+│ duplicate? → return the earlier bill (duplicate: true)       │
+│ save row (status = processing) → background task             │
+└──────────────────────────────┬───────────────────────────────┘
+                               ▼
+                    bill_reader.read_bill()  (thread)
+             ┌─────────────────┴──────────────────┐
+     PDF with text layer                    photo / scan / handwriting
+     pypdf → clean text                     Pillow: rotate, flatten, shrink
+             │                              → JPEG data URL per page
+             ▼                                     ▼
+      text model (JSON mode)               vision model (JSON mode)
+      gpt-oss-20b                          qwen/qwen3.8-27b
+             └─────────────────┬──────────────────┘
+                               ▼       (both through llm/gateway.py)
+              lenient parse → 1 repair attempt → sanity checks
+                               ▼
+                   BillDraft saved (status = ready)
+                               ▼
+Browser polls GET /bills/{id} → review table → POST /bills/{id}/confirm
+                               ▼
+        Expense rows (one transaction) + category_feedback rows
+```
+
+### Tech stack (V5)
+
+| Layer | Technology | Used for |
+|---|---|---|
+| Vision AI | Groq vision model `qwen/qwen3.8-27b` (`BILL_VISION_MODEL`) | Reading photos, scans and handwriting directly |
+| Text AI | Groq `openai/gpt-oss-20b` (`BILL_EXTRACT_MODEL` / `LLM_DEFAULT_MODEL`) | Structuring the text of e-bills |
+| LLM access | `httpx` through `app/llm/gateway.py` | JSON mode, retries, typed errors, metrics, tracing |
+| PDF text | `pypdf` | Text layer of e-bills |
+| PDF → image | `pypdfium2` | Rendering scanned PDF pages for the vision model |
+| Images | `Pillow` | EXIF rotation, transparency flattening, resize, JPEG encoding |
+| Upload | FastAPI `UploadFile`, `python-multipart`, `BackgroundTasks` | Streaming size-capped upload, background processing |
+| Validation | Pydantic v2 | Lenient model-output schema, strict draft schema |
+| Database | SQLAlchemy 2 async, Alembic (hand-written migrations), Neon Postgres | `bill_uploads`, `category_feedback` |
+| Hashing | `hashlib` SHA-256 | Duplicate detection |
+| Observability | `prometheus-client`, Grafana, Langfuse | Bill metrics, dashboard row, traces |
+| Frontend | Next.js 16, React 19, TypeScript, `FormData`, `capture` attribute for the camera | Upload, polling, review table |
+| Tests | `pytest`, `pytest-asyncio`, Pillow-built fixtures, hand-built PDFs, fake LLM | Bill tests that need no network |
+
+### Limits and known limitations
+
+- The Groq free tier for the vision model is small (about 8K tokens per minute, one image costs about 2K tokens), so roughly one bill a minute. A busy minute returns "please try again in a minute".
+- Handwriting is read far better than with OCR (the right number of lines), but some words and digits are still misread (for example a 2 read as a 3). That is why the review screen is mandatory and every field is editable.
+- Currency is not converted; non-INR bills get a warning.
 
 ---
 
-## 🧰 What's New in V4
+## 🧰 What's New in V4 — Ops Foundation
 
-V4 does not change what the product does for the user. It makes the backend measurable, resilient and debuggable, which the next versions (bill scanner, voice, evals, ML) build on.
+V4 does not change what the product does for the user. It makes the backend measurable, resilient and debuggable.
 
-- **One LLM gateway** (`app/llm/gateway.py`). Every Groq call goes through a single async `chat()`: per-attempt timeout, retries with backoff on 429/5xx/connection errors (honouring `Retry-After`), typed errors (`LLMTimeoutError`, `LLMHTTPError`, …), detection of empty completions, one log line per call, and observer / span hooks for metrics and tracing. The model is configured by environment variable, not code.
-- **Prometheus metrics** at `GET /metrics`: HTTP requests and latency by route template, LLM calls / latency / tokens / retries / finish reasons by node and model, cache hit ratio, rate-limit blocks, Redis errors. The endpoint is **off unless `METRICS_TOKEN` is set**, then requires `Authorization: Bearer <token>`.
-- **Optional Redis**: per-IP, per-route rate limiting and the market-data cache. With no `REDIS_URL`, or if Redis goes down, both fall back to in-process memory, so the app never depends on it.
-- **Request IDs**: every response carries `X-Request-ID`, every log line prints it, and 500 responses include it, so one request can be followed through logs and traces.
+### Characteristics
+
+- **One LLM gateway** (`app/llm/gateway.py`). Every Groq call goes through a single async `chat()`: per-attempt timeout, retries with backoff on 429 / 5xx / connection errors (honouring `Retry-After`), typed errors (`LLMTimeoutError`, `LLMHTTPError`, …), detection of empty completions, one log line per call, and observer / span hooks for metrics and tracing. Models are configured by environment variable. For `openai/gpt-oss*` models `reasoning_effort=low` is sent automatically.
+- **Prometheus metrics** at `GET /metrics`: HTTP requests and latency by route template, LLM calls / latency / tokens / retries / finish reasons by node and model, cache hit ratio, rate-limit blocks, Redis errors. The endpoint is **off (404) unless `METRICS_TOKEN` is set**, then requires `Authorization: Bearer <token>`. Labels never contain user ids or request ids.
+- **Optional Redis**: per-IP, per-route rate limiting (5 requests per 60 s on login, register and bill upload) and the market-data cache. With no `REDIS_URL`, or if Redis goes down, both fall back to in-process memory, so the app never depends on it.
+- **Request IDs**: every response carries `X-Request-ID` (a client-supplied id is accepted only if it matches `^[A-Za-z0-9._-]{8,64}$`), every log line prints it, and 500 responses include it.
 - **Langfuse tracing**: request → LangGraph node → LLM generation, with prompts redacted before they leave the process. No-op without keys.
 - **Local ops stack**: Docker Compose for Redis, Prometheus and Grafana (MLflow behind a profile), with a provisioned Grafana dashboard.
-- **Housekeeping**: upload filenames sanitised against path traversal, a single source for the expense categories, a database `CHECK (amount > 0)` on expenses (Alembic), `Retry-After` / `WWW-Authenticate` headers preserved in error responses.
+- **Housekeeping**: upload filenames sanitised against path traversal, a single source for the expense categories, a database `CHECK (amount > 0)` on expenses, `Retry-After` / `WWW-Authenticate` headers preserved in error responses.
+- **Source-only deploy**: the GitHub Action pushes a one-commit snapshot (Dockerfile, README, `backend/`) to the Hugging Face Space, so history and binaries never reach it.
 
----
+### Tech stack (V4)
 
-## 🛰️ Operations & Observability (V4)
-
-| Concern | Tool | Where it runs |
-|---|---|---|
-| Metrics | `prometheus-client` → Prometheus → Grafana | local Compose stack |
-| Traces & LLM calls | Langfuse (Cloud) | local and production |
-| Cache / rate limits | Redis (optional) | local Compose; production uses in-memory fallback |
-| Request correlation | `X-Request-ID` + log format | everywhere |
-
-> The production Space is a single free container, so it cannot run Prometheus or Redis next to the API. In production, observability is Langfuse plus the Space logs. Prometheus and Grafana are for local development.
-
-### Run the stack locally
-
-```bash
-# 1. backend/.env  (never commit this file)
-METRICS_TOKEN=<random string>
-REDIS_URL=redis://127.0.0.1:6379/0        # 127.0.0.1, not "localhost": on Windows "localhost" can resolve to IPv6 and time out
-
-# 2. Prometheus reads the same token from a git-ignored file
-mkdir ops/secrets
-#    put exactly the METRICS_TOKEN value in ops/secrets/metrics_token (no trailing newline)
-
-# 3. Start the stack
-cd ops
-docker compose up -d                       # redis, prometheus, grafana
-docker compose --profile mlflow up -d      # ...plus MLflow (used from V7)
-
-# 4. Start the API on the host
-cd ../backend
-uvicorn app.main:app --port 8000
-```
-
-| Service | URL |
+| Concern | Technology |
 |---|---|
-| Grafana (dashboard **VaultAI → VaultAI Overview**) | http://localhost:3001 (`admin` / `admin` unless `GRAFANA_ADMIN_PASSWORD` is set in `ops/.env`) |
-| Prometheus (Status → Targets shows the API as UP) | http://localhost:9090 |
-| MLflow (profile `mlflow`) | http://localhost:5000 |
-
-If the API target shows DOWN with `connection refused`, start uvicorn with `--host 0.0.0.0` so Docker can reach it.
-
-### Tracing with Langfuse
-
-Set `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_BASE_URL` (EU `https://cloud.langfuse.com`, US `https://us.cloud.langfuse.com`), then check the keys with:
-
-```bash
-cd backend
-python -m app.observability.tracing        # prints "credentials OK"
-```
-
-Only `/plans`, `/insights`, `/executions` and `/rag` are traced. Prompts and answers are redacted first (emails, phone numbers, card / account / PAN / IFSC numbers, API keys, tokens); the graph state and user ids are never sent, and users appear only as a keyed hash. Set `LANGFUSE_CAPTURE_CONTENT=false` to send timings and sizes only.
-
-### Tests
-
-```bash
-cd backend
-pytest -q
-```
-
-Tests never touch real Redis, Langfuse or Groq: the suite clears `REDIS_URL` and the Langfuse keys, uses `fakeredis`, and mocks HTTP with `httpx.MockTransport`.
+| LLM calls | Groq REST API via `httpx` (no Groq SDK), model `openai/gpt-oss-20b` |
+| Metrics | `prometheus-client`, Prometheus v3.5.0, Grafana 11.6.0 (provisioned dashboard, 43 panels) |
+| Tracing | Langfuse Python SDK v5 (OpenTelemetry based) + our own redaction layer |
+| Cache / rate limit | Redis 7.4 via `redis-py` asyncio; `fakeredis` in tests |
+| Experiment tracking | MLflow v3.1.1 (Compose profile, used from V7) |
+| Logging | standard `logging`, request-id `ContextVar`, pure ASGI middleware |
+| Local stack | Docker Desktop + Docker Compose |
+| CI / deploy | GitHub Actions → Hugging Face Space (Docker) |
 
 ---
 
-## 🚀 What's New in V3
-
-### Core Additions
+## 🧭 What's New in V3 — Strategy Lab
 
 #### 1️⃣ **LangGraph Agent (Strategy Graph)**
 - Stateful multi-node execution graph compiled via LangGraph
-- Intent classifier routes messages to the correct agent: `budget`, `invest`, `goal`, `simulate`, `combined`
+- Rule-based intent classifier routes messages to the correct agent: `budget`, `invest`, `goal`, `simulate`, `combined`
 - Each plan type has its own node chain: `optimize → validate → explain → persist`
-- Degraded mode — if any node fails, falls back gracefully and marks result as degraded
+- Degraded mode — if any node fails, falls back gracefully and marks the result as degraded
 
 #### 2️⃣ **Budget Agent**
-- Deterministic budget optimizer using linear programming (`optimizer.py`)
+- Deterministic budget optimiser using linear programming (`simulation/optimizer.py`)
 - Reads V2 analytics (`build_trends_report`) as context — actual spending feeds the plan
 - Allocates income across categories, computes savings rate, validates against target
-- Fallback: template-based allocation when optimizer fails
+- Fallback: template-based allocation when the optimiser fails
 
 #### 3️⃣ **Investment Allocation Agent**
 - Risk-profile → allocation template: `conservative (20/60/20)`, `moderate (50/30/20)`, `aggressive (75/15/10)`
 - Equity / Debt / Liquid split with per-bucket INR amounts
-- LLM-generated narration via Groq (model set by `LLM_DEFAULT_MODEL`; production uses `openai/gpt-oss-20b`) — guardrailed: never receives raw price data
+- LLM narration via Groq — guardrailed: never receives raw price data
 - External data freshness tracking (`live / cached / fallback`)
 
 #### 4️⃣ **Goal Planning Agent**
-- Three goal sub-paths: standard savings/purchase/education/retirement, debt payoff schedule, multi-goal tradeoff
+- Three goal sub-paths: standard savings / purchase / education / retirement, debt payoff schedule, multi-goal tradeoff
 - `goal_feasibility()` — projects balance at horizon, computes coverage ratio and gap
 - `contribution_required()` — back-calculates required monthly savings
-- Debt path: `debt_payoff_schedule()` — amortisation table with interest/principal split
-- Multi-goal: `multi_goal_tradeoff()` — allocates monthly surplus across competing goals
+- `debt_payoff_schedule()` — amortisation table with interest / principal split
+- `multi_goal_tradeoff()` — allocates monthly surplus across competing goals
 
 #### 5️⃣ **`/plans/chat` — Natural Language Entry Point**
-- Single endpoint for conversational plan creation
-- Server-side intent classification (same `classify_intent` used by the graph)
-- Returns `422` with exact missing fields when required params are absent — HITL-ready
-- Supports all plan types through one interface
+- Single endpoint for conversational plan creation with server-side intent classification
+- Returns `422` with the exact missing fields when required params are absent — HITL-ready
 
-#### 6️⃣ **Strategy Lab UI (Next.js Frontend)**
+#### 6️⃣ **Strategy Lab UI (Next.js)**
 - **ChatInterface** — conversational plan creation with Human-in-the-Loop (HITL) forms
-  - Sends every message to `/plans/chat`
-  - Backend returns `422 {"detail": "Please also provide: income_monthly"}` when fields are missing
-  - Frontend parses the 422 detail, renders inline form fields, and retries with collected params
-- **Plan detail pages** — `/plans/budget`, `/plans/invest`, `/plans/goal` — render raw `projected_outcomes` directly from backend
+- **Plan detail pages** — `/plans/budget`, `/plans/invest`, `/plans/goal` render `projected_outcomes` directly from the backend
 - **My Plans** — localStorage-persisted list of created plans with live fetch
+- **What-If Simulator** — scenario comparison page
+
+### Tech stack (V3)
+
+| Layer | Technology |
+|---|---|
+| Agent | LangGraph (`StateGraph`, in-memory `MemorySaver`) |
+| Optimisation | `scipy.optimize.linprog` + NumPy (installed with the ML dependencies), `decimal` for projections |
+| Market data | FRED API via `httpx`, cached, with hard-coded fallback rates |
+| LLM | Groq via the gateway |
+| Frontend | Next.js App Router, React, `recharts` charts, `lucide-react` icons |
 
 ---
 
-## 🏗️ V3 Architecture
+## 🏗️ Architecture
 
-### System Design
+### System overview
 
 ```
-┌──────────────────────────────────────────────────────────────────────┐
-│                          VaultAI V3                                  │
-│                       Strategy Lab Layer                             │
-└──────────────────────────────────────────────────────────────────────┘
+                        ┌─────────────────────────┐
+                        │  Browser (Next.js, Vercel)│
+                        └────────────┬────────────┘
+                                     │ HTTPS, JWT bearer
+                                     ▼
+┌────────────────────────────────────────────────────────────────────────┐
+│ FastAPI on Hugging Face Space (Docker, one uvicorn worker)              │
+│                                                                        │
+│  middleware: RequestId → Tracing → Metrics → request log → CORS → proxy │
+│                                                                        │
+│  routes:  /auth  /expenses  /insights  /executions  /plans  /rag       │
+│           /bills (V5)  /system  /metrics (token)  /health  /me         │
+│                                                                        │
+│  ┌─────────────┐ ┌──────────────┐ ┌───────────────┐ ┌───────────────┐  │
+│  │ Orchestrator│ │ LangGraph    │ │ Bill pipeline │ │ RAG           │  │
+│  │ (V2 insights│ │ strategy     │ │ (V5) reader + │ │ chunk, embed, │  │
+│  │  + validate)│ │ graph (V3)   │ │ extractor     │ │ retrieve      │  │
+│  └──────┬──────┘ └──────┬───────┘ └───────┬───────┘ └──────┬────────┘  │
+│         └───────────────┴────────┬────────┴────────────────┘           │
+│                                  ▼                                     │
+│                   llm/gateway.py  (the ONE place that calls Groq)      │
+│            timeout · retries · typed errors · metrics · span hooks     │
+└───────┬──────────────┬─────────────┬────────────────┬─────────────────┘
+        │              │             │                │
+        ▼              ▼             ▼                ▼
+   Neon Postgres   Groq API     Qdrant Cloud    Langfuse Cloud
+   (SQLAlchemy,    (text +      (RAG vectors)   (traces, redacted)
+    Alembic)       vision)
 
-┌──────────────┐      ┌──────────────┐      ┌──────────────┐
-│   Frontend   │─────▶│   Backend    │─────▶│   Neon DB    │
-│  (Next.js)   │      │  (FastAPI)   │      │  (Postgres)  │
-└──────────────┘      └──────────────┘      └──────────────┘
-       │                      │
-       │              ┌───────┴────────┐
-       │              │  LangGraph     │
-       │              │  Agent Graph   │
-       │              └───────┬────────┘
-       │                      │
-       │          ┌───────────┼───────────┐
-       │          ▼           ▼           ▼
-       │    ┌──────────┐ ┌─────────┐ ┌────────┐
-       │    │  Budget  │ │ Invest  │ │  Goal  │
-       │    │  Agent   │ │  Agent  │ │  Agent │
-       │    └──────────┘ └─────────┘ └────────┘
-       │          │           │           │
-       │          └───────────┼───────────┘
-       │                      ▼
-       │              ┌──────────────┐
-       │              │ LLM Explain  │
-       │              │  (Groq)      │
-       │              └──────────────┘
-       │                      │
-       ▼                      ▼
-┌──────────────┐      ┌──────────────┐
-│  Plan Pages  │◀─────│  Plan Store  │
-│  (V3 UI)     │      │  (Postgres)  │
-└──────────────┘      └──────────────┘
+ Optional / local only:   Redis (rate limits, cache)  ·  Prometheus → Grafana
 ```
 
-### V3 Agent Graph Flow
+### Request lifecycle
+
+1. `RequestIdMiddleware` (outermost) reads or creates the request id and puts it in a `ContextVar`, so every log line prints it and every response returns `X-Request-ID`.
+2. Tracing, metrics, the per-request log line, CORS and proxy-header handling wrap the request, in that order. Tracing opens a root span only for `/plans`, `/insights`, `/executions`, `/rag` and `/bills` (not for polled `GET /bills/*`).
+3. The route runs. Rate-limited routes (`/auth/register`, `/auth/login`, `/bills/upload`) check Redis, or memory if Redis is off.
+4. Anything that needs an LLM calls `chat()` in the gateway, which records metrics and opens a Langfuse generation.
+5. Errors are mapped by `middleware/errors.py`; 500s include the request id.
+
+### Agent graph (V3)
 
 ```
 User Message / API Call
         │
         ▼
-  intent_classifier
+  intent_classifier  (rule-based, deterministic)
         │
    ┌────┴────────────────────────┐
    ▼           ▼                 ▼
@@ -254,7 +283,9 @@ _validate  _validate          _validate
       explanation, confidence, graph_trace)
 ```
 
-### HITL Flow (Frontend ↔ Backend)
+Every node is wrapped by `traced_node`, so each plan trace in Langfuse shows the node chain.
+
+### HITL flow (frontend ↔ backend)
 
 ```
 User: "Help me create a budget plan"
@@ -276,179 +307,497 @@ POST /plans/chat { message: "...", income_monthly: 80000 }
 201 PlanResponse { plan_id, projected_outcomes, explanation, ... }
 ```
 
----
+### Observability data flow
 
-## 🛠️ Tech Stack (V4)
+```
+FastAPI ──/metrics (Bearer token)──▶ Prometheus (scrape every 15 s) ──▶ Grafana "VaultAI Overview"
+   │
+   ├── redacted traces (requests, graph nodes, LLM generations) ──▶ Langfuse Cloud
+   └── log lines  "time | LEVEL | request-id | message"  ──▶ terminal / Space logs
+```
 
-### Frontend
-- **Framework:** Next.js 16.1.6 (App Router)
-- **Language:** TypeScript
-- **UI:** React 19.2, `lucide-react` (icons), `recharts` (charts)
-- **Styling:** Predominantly inline `style={{}}` props. Tailwind CSS v4 is installed and loaded in `globals.css`, but only a handful of `className` usages exist
-- **State / data:** React hooks + localStorage (plan refs); no state-management library. API calls are plain `fetch` through `lib/backend.ts`
-- **Deployment:** Vercel
+### Deployment architecture
 
-### Backend
-- **Framework:** FastAPI (Python 3.11)
-- **Agent:** LangGraph (stateful graph execution)
-- **ORM:** SQLAlchemy (async)
-- **Database:** Neon PostgreSQL
-- **Migrations:** Alembic
-- **Authentication:** JWT (python-jose)
-- **Deployment:** Hugging Face Spaces (Docker)
-
-### AI & Planning
-- **LLM Provider:** Groq API, called over its OpenAI-compatible REST endpoint with `httpx` (no Groq SDK) through the V4 gateway. Production model: `openai/gpt-oss-20b` with `LLM_REASONING_EFFORT=low` (a reasoning model: hidden reasoning tokens count against `max_tokens`, so effort must stay low for short answers)
-- **Agent Framework:** LangGraph (`StateGraph` + in-memory `MemorySaver` checkpointer)
-- **Optimiser:** `scipy.optimize.linprog` + NumPy / linear programming (budget)
-- **Market Data:** FRED API via `httpx`, with cached and hard-coded fallback rates
-- **Vector DB:** Qdrant Cloud (carried from V2)
-- **Embeddings:** Sentence Transformers `all-MiniLM-L6-v2`, 384-dim (carried from V2)
-- **Document Parsing:** `pypdf` (carried from V2)
-
-### Operations (V4)
-- **Metrics:** `prometheus-client` (exposition at `/metrics`), Prometheus, Grafana (provisioned dashboard)
-- **Tracing:** Langfuse Python SDK v5 (OpenTelemetry-based), with our own redaction layer
-- **Cache / rate limiting:** Redis via `redis-py` asyncio (optional, with in-memory fallback); `fakeredis` in tests
-- **Local stack:** Docker Compose (`ops/`): Redis, Prometheus, Grafana, MLflow (profile)
-- **Logging:** standard `logging` with a request-id context variable in every record
-
-### Infrastructure
-- **Frontend:** https://vaultai-frontend.vercel.app/
-- **Backend:** https://gaggaranushka-vault.hf.space/
-- **Database:** Neon (serverless Postgres)
-- **Vector DB:** Qdrant Cloud
+```
+git push main ──▶ GitHub Actions "Sync to Hugging Face hub"
+                    └─ one-commit snapshot of Dockerfile + README.md + backend/
+                       ──▶ HF Space gaggaranushka/VAULT (Docker build, port 7860)
+git push main ──▶ Vercel builds vaultai-frontend ──▶ https://vaultai-frontend.vercel.app
+```
 
 ---
 
-## 📁 V3 Project Structure
+## 🛠️ Tech Stack
+
+### Frontend (`vaultai-frontend/`)
+| Item | Version | Purpose |
+|---|---|---|
+| Next.js (App Router) | 16.1.6 | Framework, routing, build |
+| React / React DOM | 19.2.3 | UI |
+| TypeScript | ^5 | Types |
+| Tailwind CSS (+ `@tailwindcss/postcss`) | ^4 | Installed and loaded in `globals.css`; most styling is inline `style={{}}` |
+| `recharts` | ^3.8.0 | Charts (projections, allocation, goal progress) |
+| `lucide-react` | ^0.577.0 | Icons |
+| `@radix-ui/*` (accordion, collapsible, dialog, dropdown-menu, label, popover, select, separator, slot, tabs, tooltip) | ^1.x / ^2.x | Accessible UI primitives |
+| `class-variance-authority`, `clsx`, `tailwind-merge` | latest ^ | Class-name helpers |
+| `react-router` | ^7.13.1 | Installed; navigation uses Next.js routing |
+| ESLint 9 + `eslint-config-next` | ^9 / 16.1.6 | Linting |
+| `@types/node`, `@types/react`, `@types/react-dom` | ^20 / ^19 | Type definitions |
+| State / data | React hooks + `localStorage`; plain `fetch` through `lib/backend.ts` | No state library |
+| Hosting | Vercel | |
+
+### Backend (`backend/`)
+| Area | Technology |
+|---|---|
+| Language / runtime | Python 3.11, `uvicorn` 0.40 (ASGI) |
+| Web framework | FastAPI 0.128, Starlette 0.50, `python-multipart` |
+| Validation / settings | Pydantic 2.12, `pydantic-settings`, `python-dotenv`, `email-validator` |
+| Database driver / ORM | SQLAlchemy 2.0 (async), `asyncpg` (app), `psycopg2-binary` (Alembic), `aiosqlite` (tests), `greenlet` |
+| Migrations | Alembic 1.18 (hand-written revisions) |
+| Auth | JWT via `python-jose`, password hashing with `passlib` + `bcrypt` 4.0.1, refresh tokens |
+| HTTP client | `httpx` 0.28 (`httpcore`, `h11`, `anyio`) |
+| Agent | LangGraph |
+| Optimisation / math | `scipy` and NumPy (via the ML stack), `decimal` |
+| Embeddings | `sentence-transformers` (`all-MiniLM-L6-v2`, 384-dim) on CPU `torch` |
+| Vector DB | `qdrant-client` (Qdrant Cloud) |
+| Documents / images | `pypdf`, `pypdfium2`, `Pillow` |
+| Metrics | `prometheus-client` |
+| Tracing | `langfuse` ≥ 5.2, < 6 |
+| Cache / rate limit | `redis` (asyncio client) |
+| Testing | `pytest` 9, `pytest-asyncio` 1.3, `fakeredis`, `httpx.MockTransport` |
+| Crypto / misc | `cryptography`, `cffi`, `bcrypt`, `rsa`, `ecdsa`, `pyasn1`, `dnspython`, `certifi`, `click`, `Mako`, `MarkupSafe` |
+
+### AI / ML
+| Item | Details |
+|---|---|
+| Text LLM | Groq `openai/gpt-oss-20b` (a reasoning model; `reasoning_effort=low` is sent automatically) |
+| Vision LLM | Groq `qwen/qwen3.8-27b` for bill photos and handwriting |
+| Explanations | Numeric guards, claim verification, RAG support check (V2) |
+| Confidence | 4-signal weighted score (coverage, window, stability, RAG) |
+| Intent routing | Rule-based keyword classifier (deliberately not an LLM) |
+| Embeddings | Sentence Transformers `all-MiniLM-L6-v2` |
+
+### Data and infrastructure
+| Item | Role |
+|---|---|
+| Neon (serverless Postgres) | System of record. Branches are used to rehearse migrations |
+| Qdrant Cloud | Vector store for RAG documents |
+| Redis 7.4 | Optional rate limiting and cache |
+| Hugging Face Spaces (Docker) | Backend hosting |
+| Vercel | Frontend hosting |
+| GitHub + GitHub Actions | Source, CI deploy to the Space |
+| Docker / Docker Compose | Backend image, local ops stack |
+
+### Operations
+| Item | Role |
+|---|---|
+| Prometheus v3.5.0 | Scrapes `/metrics` |
+| Grafana 11.6.0 | Dashboard "VaultAI Overview" |
+| Langfuse Cloud (SDK v5) | Traces and LLM generations |
+| MLflow v3.1.1 | Experiment tracking (profile, used from V7) |
+
+### External services you need accounts for
+Neon (database), Groq (LLM key), Qdrant Cloud (vectors). Optional: Langfuse (tracing), FRED (live market rates), Docker Desktop (local ops stack), Hugging Face and Vercel (only to deploy).
+
+---
+
+## 📁 Project Structure
 
 ```
 vaultai/
-├── ops/                                # ⭐ V4: local Docker Compose stack
+├── .github/workflows/
+│   └── sync-to-hf-space.yml            # pushes a source-only snapshot to the HF Space on pushes to main
+├── .gitattributes   .gitignore
+├── Dockerfile                          # backend image used by the HF Space (python:3.11-slim, CPU torch)
+├── README.md                           # this file; its header is the Space metadata
+│
+├── ops/                                # V4: local Docker Compose stack (never deployed)
 │   ├── docker-compose.yml              #   redis, prometheus, grafana, mlflow (profile)
 │   ├── prometheus.yml                  #   scrape config for the API's /metrics
-│   ├── grafana/                        #   provisioned data source + "VaultAI Overview" dashboard
-│   └── README.md
+│   ├── grafana/
+│   │   ├── dashboards/vaultai-overview.json         # 43 panels incl. the Bill scanner row
+│   │   └── provisioning/{datasources,dashboards}/   # auto-registers Prometheus and the dashboard
+│   ├── README.md
+│   ├── .env                            #   (git-ignored) GRAFANA_ADMIN_PASSWORD
+│   └── secrets/metrics_token           #   (git-ignored) same value as METRICS_TOKEN
 │
-├── app/                                # FastAPI backend (actually lives in backend/app/; tests in backend/tests/)
-│   ├── main.py                         # App factory, CORS, middleware
-│   ├── config.py                       # Environment config
-│   ├── database.py                     # Async DB session
+├── backend/
+│   ├── .env                            # (git-ignored) all secrets and settings
+│   ├── requirements.txt   alembic.ini
+│   ├── alembic/
+│   │   ├── env.py                      # imports every model; uses SYNC_DATABASE_URL
+│   │   └── versions/                   # 21 revisions; newest chain:
+│   │       ├── 639c88a0d535_add_plans_table.py
+│   │       ├── e3b7a1c94d20_add_expense_amount_check.py            # CHECK (amount > 0)
+│   │       ├── a4c91d7e5b32_add_bill_uploads_and_category_feedback.py   # V5
+│   │       └── c7e2f4a91b08_drop_bill_ocr_columns.py                    # V5: Tesseract removed
 │   │
-│   ├── models/
-│   │   ├── user.py
-│   │   ├── expense.py
-│   │   ├── plan.py                     # ⭐ V3: Plan storage model
-│   │   ├── insight.py                  # V2: kept for compatibility
-│   │   └── rag_document.py
-│   │
-│   ├── routes/
-│   │   ├── auth.py
-│   │   ├── expenses.py
-│   │   ├── plans.py                    # ⭐ V3: /plans/* endpoints
-│   │   ├── insights.py                 # V2
-│   │   ├── executions.py               # V2
-│   │   ├── rag.py                      # V2
-│   │   └── system.py
-│   │
-│   ├── agents/                         # ⭐ V3: LangGraph agent
-│   │   ├── State.py                    # VaultAIState, PlanType enum
-│   │   ├── graph.py                    # compile_graph()
-│   │   ├── router_node.py              # classify_intent()
-│   │   │
-│   │   ├── budget/
-│   │   │   ├── nodes.py                # budget_optimize, budget_validate
-│   │   │   └── optimizer.py            # Linear programming solver
-│   │   │
-│   │   ├── invest/
-│   │   │   ├── nodes.py                # invest_allocate, invest_validate, invest_explain
-│   │   │   └── market.py               # External rate fetcher (with fallback)
-│   │   │
-│   │   └── goal/
-│   │       ├── nodes.py                # goal_simulate, goal_validate, goal_explain
-│   │       ├── feasibility.py          # goal_feasibility(), contribution_required()
-│   │       ├── debt.py                 # debt_payoff_schedule()
-│   │       └── multi_goal.py           # multi_goal_tradeoff()
-│   │
-│   ├── analytics/
-│   │   └── trends.py                   # build_trends_report() — V2 analytics fed into V3 agents
-│   │
-│   ├── middleware/
-│   │   ├── auth.py                     # JWT verification
-│   │   ├── errors.py                   # Error handlers (keep Retry-After, add request_id to 500s)
-│   │   ├── logging.py                  # Per-request log line
-│   │   └── ratelimit.py                # ⭐ V4: per-IP/route limiter (Redis, memory fallback)
-│   │
-│   ├── core/                           # ⭐ V4: shared building blocks
-│   │   ├── redis.py                    #   optional Redis client + outage cooldown
-│   │   ├── cache.py                    #   JSON cache (Redis, memory fallback)
-│   │   ├── categories.py               #   single source of expense categories
-│   │   └── files.py                    #   safe upload filenames / paths
-│   │
-│   ├── observability/                  # ⭐ V4
-│   │   ├── metrics.py                  #   Prometheus metrics + /metrics route
-│   │   ├── request_id.py               #   X-Request-ID middleware + log hook
-│   │   └── tracing.py                  #   Langfuse tracing + redaction
-│   │
-│   └── llm/
-│       ├── gateway.py                  # ⭐ V4: the one place that calls Groq
-│       └── client.py                   # Thin wrappers used by the insight pipeline
-│
-├── vaultai-frontend/                   # Next.js frontend
 │   ├── app/
-│   │   ├── layout.tsx
-│   │   ├── page.tsx                    # Landing / redirect
+│   │   ├── main.py                     # app factory, CORS, middleware order, routers, startup/shutdown
+│   │   ├── config.py                   # Settings (ENV, SECRET_KEY, DATABASE_URL, SYNC_DATABASE_URL, GROQ_API_KEY)
+│   │   ├── database.py                 # async engine and session
 │   │   │
-│   │   ├── auth/page.tsx               # Login / Register
-│   │   ├── dashboard/page.tsx          # Expense management
+│   │   ├── models/                     # SQLAlchemy models (all imported in __init__ for Alembic)
+│   │   │   ├── user.py  expense.py  plan.py  insight.py  execution.py  rag_document.py  base.py
+│   │   │   └── bill.py                 # V5: BillUpload, CategoryFeedback
+│   │   ├── schemas/
+│   │   │   ├── user.py  expense.py  execution.py
+│   │   │   └── bill.py                 # V5: lenient ExtractedBill, strict BillDraft, API shapes
+│   │   ├── routes/
+│   │   │   ├── auth.py  expenses.py  insights.py  executions.py  rag.py  system.py
+│   │   │   ├── plans.py                # V3: /plans/*
+│   │   │   └── bills.py                # V5: /bills/*
+│   │   ├── services/
+│   │   │   ├── bill_reader.py          # V5: file → text (pdf) or page images (photo/scan)
+│   │   │   ├── bill_extractor.py       # V5: prompts, vision/text call, lenient parse, sanity checks
+│   │   │   ├── insight_service.py  jwt.py  security.py
 │   │   │
-│   │   ├── strategy/page.tsx           # ⭐ V3: Strategy Lab (ChatInterface)
+│   │   ├── agents/                     # V3 LangGraph agent
+│   │   │   ├── State.py  graph.py  router_node.py
+│   │   │   ├── budget/nodes.py
+│   │   │   ├── invest/{nodes.py, checkpoint.py}
+│   │   │   ├── goal/{nodes.py, checkpoint.py}
+│   │   │   └── filters/{llm_output_filter.py, numeric_guard.py}
+│   │   ├── simulation/                 # deterministic math: forecast.py (goal feasibility, debt payoff,
+│   │   │                               #   multi-goal), optimizer.py (budget LP), scenarios.py
+│   │   ├── plans/service.py            # plan persistence, source hash, confidence
+│   │   ├── analytics/trends.py         # V2 rolling-window analytics feeding the agents
+│   │   ├── orchestrator/               # V2 insight state machine: runner, state, hashing, source_hash, errors
+│   │   ├── insights/                   # V2 artifacts, resolver, validator, RAG number parser
+│   │   ├── validation/                 # V2 decision and diagnostic guards
+│   │   ├── confidence/                 # V2 collector + scorer
+│   │   ├── rag/                        # parser, chunker, embedder, indexer, retriever
+│   │   ├── vectordb/qdrant_client.py
+│   │   ├── integrations/market_api.py  # FRED macro data with cache and fallback
 │   │   │
-│   │   ├── plans/
-│   │   │   ├── page.tsx                # ⭐ V3: My Plans list
-│   │   │   ├── budget/page.tsx         # ⭐ V3: Budget plan detail
-│   │   │   ├── invest/page.tsx         # ⭐ V3: Investment plan detail
-│   │   │   └── goal/page.tsx           # ⭐ V3: Goal plan detail
-│   │   │
-│   │   ├── simulate/page.tsx           # ⭐ V3: What-If Simulator
-│   │   │
-│   │   ├── insights/                   # V2: kept
-│   │   ├── uploads/                    # V2: kept
-│   │   └── runs/                       # V2: kept
+│   │   ├── llm/
+│   │   │   ├── gateway.py              # V4: the one place that calls Groq (text and vision)
+│   │   │   └── client.py               # thin wrappers used by the insight pipeline
+│   │   ├── middleware/
+│   │   │   ├── auth.py  errors.py  logging.py
+│   │   │   └── ratelimit.py            # V4: per-IP/route limiter (Redis, memory fallback)
+│   │   ├── core/
+│   │   │   ├── redis.py  cache.py      # V4: optional Redis, JSON cache
+│   │   │   ├── categories.py           # the single list of expense categories
+│   │   │   └── files.py                # safe upload filenames
+│   │   └── observability/
+│   │       ├── metrics.py              # V4/V5: Prometheus metrics and /metrics
+│   │       ├── request_id.py           # X-Request-ID middleware and log hook
+│   │       └── tracing.py              # Langfuse tracing, redaction, picture-safe messages
 │   │
-│   ├── components/
-│   │   ├── ChatInterface.tsx           # ⭐ V3: HITL chat + plan creation
-│   │   ├── PlanCard.tsx                # ⭐ V3: Plan summary card
-│   │   ├── PlanConfidence.tsx          # ⭐ V3: Confidence display
-│   │   ├── GraphExecutionTrace.tsx     # ⭐ V3: Agent node trace
-│   │   ├── ProjectionChart.tsx         # ⭐ V3: Savings projection chart
-│   │   ├── ScenarioComparison.tsx      # ⭐ V3: Scenario comparison
-│   │   ├── AllocationWheel.tsx         # ⭐ V3: Investment allocation pie
-│   │   ├── GoalProgress.tsx            # ⭐ V3: Goal coverage bar
-│   │   ├── AssumptionsBlock.tsx        # ⭐ V3: Plan assumptions display
-│   │   └── AuthenticatedLayout.tsx     # Shared layout wrapper
-│   │
-│   └── lib/
-│       ├── backend.ts                  # API client (ApiError class, all endpoints)
-│       ├── planUtils.ts                # formatIndianCurrency, getRelativeTime
-│       └── types/
-│           └── plans.ts                # TypeScript plan types
+│   └── tests/                          # pytest; no real Redis, Langfuse or Groq
+│       ├── conftest.py
+│       ├── test_auth.py  test_expenses.py  test_expense_model.py  test_categories.py  test_files.py
+│       ├── test_router.py  test_budget_load.py  test_invest_agent.py  test_goal_agent.py  test_simulation.py  test_e2e.py
+│       ├── test_llm_gateway.py  test_metrics.py  test_redis_layer.py  test_request_id.py  test_tracing.py
+│       └── test_bills_text.py  test_bills_api.py  test_migration_bills.py        # V5
 │
-├── alembic/                            # DB migrations (in backend/)
-├── requirements.txt                    # (in backend/)
-├── Dockerfile
-└── README.md
+└── vaultai-frontend/
+    ├── .env.local                      # (git-ignored) NEXT_PUBLIC_API_URL
+    ├── package.json  next.config.ts  tsconfig.json  eslint.config.mjs  postcss.config.mjs
+    ├── app/
+    │   ├── layout.tsx  page.tsx  globals.css
+    │   ├── auth/page.tsx               # login / register
+    │   ├── dashboard/page.tsx          # expenses
+    │   ├── bills/page.tsx              # V5: Bill Scanner
+    │   ├── strategy/page.tsx           # V3: Strategy Lab (chat)
+    │   ├── plans/{page.tsx, budget/, invest/, goal/}
+    │   ├── simulate/page.tsx           # V3: What-If simulator
+    │   ├── insights/{page.tsx, [id]/}  # V2
+    │   ├── uploads/page.tsx            # V2: RAG documents
+    │   ├── runs/page.tsx               # V2: execution monitor
+    │   └── components/
+    │       ├── BillReviewTable.tsx  UploadDropzone.tsx           # V5 (Dropzone is shared with Uploads)
+    │       ├── ChatInterface.tsx  PlanCard.tsx  PlanConfidence.tsx  GraphExecutionTrace.tsx
+    │       ├── ProjectionChart.tsx  ScenarioComparison.tsx  AllocationWheel.tsx  GoalProgress.tsx
+    │       ├── AssumptionsBlock.tsx  SimulateForm.tsx
+    │       ├── InsightCard.tsx  ExplanationBlock.tsx  ConfidenceMeter.tsx  SourceWindow.tsx
+    │       ├── ExecutionTimeline.tsx  StatusBadge.tsx  UploadStatus.tsx  RefreshButton.tsx
+    │       ├── CategoryBadge.tsx  EmptyState.tsx
+    │       └── Authenticatedlayout.tsx  Sidebar.tsx
+    └── lib/
+        ├── backend.ts                  # API client (ApiError, all endpoints, bill types)
+        ├── bills.ts                    # V5: pure helpers (validation, amounts, payload building)
+        ├── categories.ts  planUtils.ts
+        └── types/plans.ts
 ```
+
+Files that exist only on your machine and are never committed: `backend/.env`, `vaultai-frontend/.env.local`, `ops/.env`, `ops/secrets/`, `backend/test.db`, `backend/uploads/`, `plan.md`.
 
 ---
 
-## 📡 V3 API Reference
+## 📖 User Guide — Run Everything
 
-### Plan Endpoints
+This is the full path from a fresh clone to a running stack with monitoring. Commands are for Windows PowerShell; on macOS or Linux use the bash equivalents noted inline. Use three terminals: **A** for the API (`backend`), **B** for the frontend (`vaultai-frontend`), **C** for the ops stack (`ops`).
+
+### 1. What you need
+
+| Requirement | Why | Required? |
+|---|---|---|
+| Python 3.11+ | Backend (`datetime.UTC` needs 3.11; check with `python --version`) | Yes |
+| Node.js 20.9+ | Next.js 16 | Yes |
+| Neon account (free) | Postgres database | Yes |
+| Groq account and API key | LLM and vision model | Yes |
+| Qdrant Cloud cluster | RAG vectors (document upload and insight grounding) | Yes for RAG features |
+| Docker Desktop | Local Redis, Prometheus, Grafana | Optional |
+| Langfuse account | Traces | Optional |
+| FRED API key | Live market rates | Optional |
+
+### 2. Get the code and install
+
+```powershell
+git clone https://github.com/anushkagaggar/vaultai.git
+cd vaultai
+
+# Python environment (once). bash: python3 -m venv venv && source venv/bin/activate
+python -m venv venv
+venv\Scripts\activate
+
+cd backend
+pip install -r requirements.txt        # downloads torch and sentence-transformers: be patient the first time
+```
+
+```powershell
+# Terminal B
+cd vaultai-frontend
+npm install
+```
+
+### 3. Configure the backend
+
+Create `backend/.env` (never commit it). Everything marked optional can be left out.
+
+```env
+# --- required ---
+ENV=dev
+SECRET_KEY=<long random string>
+DATABASE_URL=postgresql+asyncpg://USER:PASSWORD@HOST/DBNAME
+SYNC_DATABASE_URL=postgresql://USER:PASSWORD@HOST/DBNAME
+GROQ_API_KEY=gsk_...
+QDRANT_HOST=https://YOUR-CLUSTER.qdrant.io
+QDRANT_API_KEY=<qdrant key>
+
+# --- LLM (all optional, these are the defaults) ---
+LLM_DEFAULT_MODEL=openai/gpt-oss-20b
+LLM_REASONING_EFFORT=low
+BILL_EXTRACT_MODEL=                      # empty = LLM_DEFAULT_MODEL (text bills)
+BILL_VISION_MODEL=qwen/qwen3.8-27b       # Groq vision model for photos and handwriting
+BILL_VISION_REASONING_EFFORT=            # leave empty unless your vision model supports it
+
+# --- local ops (optional) ---
+METRICS_TOKEN=<random string>            # turns on GET /metrics
+REDIS_URL=redis://127.0.0.1:6379/0       # 127.0.0.1, NOT localhost (see Troubleshooting)
+LANGFUSE_PUBLIC_KEY=pk-lf-...
+LANGFUSE_SECRET_KEY=sk-lf-...
+LANGFUSE_BASE_URL=https://cloud.langfuse.com   # US project: https://us.cloud.langfuse.com
+FRED_API_KEY=...
+```
+
+How to fill the required values:
+- **`SECRET_KEY`:** `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
+- **`DATABASE_URL` / `SYNC_DATABASE_URL`:** in the Neon dashboard open your project → **Connect** and copy the connection string. Use it twice: with the prefix `postgresql+asyncpg://` for the app, and with the plain `postgresql://` prefix for Alembic. Keep any `?sslmode=...` option Neon shows.
+- **`GROQ_API_KEY`:** console.groq.com → API Keys.
+- **`QDRANT_HOST` / `QDRANT_API_KEY`:** your cluster URL and an API key from cloud.qdrant.io.
+
+Check that your Groq key can see the vision model (prints ids only, not the key):
+```powershell
+cd backend
+$k = (Select-String -Path .env -Pattern '^GROQ_API_KEY=').Line.Split('=',2)[1].Trim()
+(curl.exe -s https://api.groq.com/openai/v1/models -H "Authorization: Bearer $k" | ConvertFrom-Json).data.id | Sort-Object
+```
+If `qwen/qwen3.8-27b` is missing, set `BILL_VISION_MODEL` to the vision model that is listed.
+
+### 4. Create the database tables
+
+```powershell
+cd backend
+alembic upgrade head        # applies every migration in order
+alembic check               # "No new upgrade operations detected" means models and database agree
+```
+Migrations in this project are hand-written, never `alembic revision --autogenerate`. If you change a model, write a revision by hand and the guard test `tests/test_migration_bills.py` style checks will tell you when they disagree.
+
+### 5. Start the API (terminal A)
+
+```powershell
+cd backend
+uvicorn app.main:app --reload --port 8000
+```
+Wait for `Application startup complete`. Useful startup lines: `Langfuse tracing is on` (keys accepted) and no `Redis unavailable` warning (Redis reachable). Check http://localhost:8000/health and the interactive docs at http://localhost:8000/docs.
+Use `--host 0.0.0.0` instead of the default if Docker's Prometheus must reach it (see step 8).
+
+### 6. Start the frontend (terminal B)
+
+```powershell
+cd vaultai-frontend
+"NEXT_PUBLIC_API_URL=http://localhost:8000" | Out-File -Encoding ascii .env.local   # once
+npm run dev
+```
+Open http://localhost:3000. Restart `npm run dev` whenever `.env.local` changes. The backend's CORS already allows `http://localhost:3000`.
+
+### 7. Use the app
+
+1. **Register / log in** at `/auth`. The login and register routes allow 5 requests per 60 s per IP.
+2. **Dashboard:** add a few expenses (for example Food 450, Transport 120, Rent 8000). Plans use them.
+3. **Strategy Lab:** type a message containing "budget" (for example `Make me a monthly budget plan`). The assistant asks for any missing numbers in an inline form, then shows a plan card with an explanation, confidence and node trace. Also try messages containing "invest" and "goal".
+4. **Simulator:** compare what-if scenarios.
+5. **Uploads:** upload a PDF or text document for the RAG-grounded insights, then open **Insights** and **Runs**.
+6. **Bills (V5):**
+   - Click **Bills**, then choose or drop a PDF, a photo or a screenshot. On a phone the button can open the camera.
+   - A progress card shows "Reading your bill…" for roughly 5 to 40 seconds.
+   - On the review table check merchant, date, each description, amount and category. Untick or remove lines you do not want, add missing ones, or tick "Save as one expense".
+   - Press **Save N expenses**. The success banner links to the Dashboard where the expenses now appear.
+   - Upload the same file again to see the duplicate notice. Delete a bill with **Delete** (saved expenses stay).
+   - Handwritten bills work, but always compare the amounts with the paper.
+
+### 8. Local monitoring stack (optional, terminal C)
+
+```powershell
+# 1. In backend\.env: METRICS_TOKEN=<random string> and REDIS_URL=redis://127.0.0.1:6379/0
+# 2. Put exactly the METRICS_TOKEN value (no trailing newline) in ops\secrets\metrics_token
+cd ops
+mkdir secrets                                   # once
+# 3. Optional: ops\.env containing GRAFANA_ADMIN_PASSWORD=<password>  (default login password is "admin")
+docker compose up -d                            # redis, prometheus, grafana
+docker compose ps                               # all three should be "running"
+docker compose --profile mlflow up -d           # optional: MLflow on :5000 (used from V7)
+```
+Restart uvicorn after editing `.env`. Prometheus can only scrape the API if it listens on all interfaces: `uvicorn app.main:app --host 0.0.0.0 --port 8000`.
+
+| Service | URL | Login |
+|---|---|---|
+| Grafana | http://localhost:3001 | `admin` and your password (default `admin`) |
+| Prometheus | http://localhost:9090 | none |
+| MLflow (profile) | http://localhost:5000 | none |
+| Raw metrics | http://localhost:8000/metrics | `Authorization: Bearer <METRICS_TOKEN>` |
+
+**Generate some traffic first** (log in, create a budget plan, scan a bill, open the Dashboard), because labelled metrics appear only after their first event.
+
+**Check the raw metrics:**
+```powershell
+cd ops
+$t = (Get-Content secrets\metrics_token -Raw).Trim()
+curl.exe -s -H "Authorization: Bearer $t" http://localhost:8000/metrics | Select-String "^vaultai_(bills|llm_requests|http_requests)_total"
+```
+
+**Prometheus** → **Status → Targets**: `vaultai-api` must be **UP**. Useful queries:
+
+| Question | Query |
+|---|---|
+| Bills read, by outcome and source | `sum by (outcome, source) (vaultai_bills_total)` |
+| Bill processing p95 | `histogram_quantile(0.95, sum by (le, source) (rate(vaultai_bill_processing_seconds_bucket[15m])))` |
+| LLM calls by node and result | `sum by (node, status) (vaultai_llm_requests_total)` |
+| Tokens used | `sum by (node, kind) (vaultai_llm_tokens_total)` |
+| Cut-off answers | `sum by (reason) (vaultai_llm_finish_total)` (watch `length`) |
+| Redis healthy? | `vaultai_redis_degraded` (0 good, 1 fallback) |
+
+**Grafana** → Dashboards → **VaultAI → VaultAI Overview**, time range "Last 1 hour": rows for API health, LLM, Cache / Redis / rate limiting and **Bill scanner**.
+
+**Redis** (terminal C):
+```powershell
+docker compose exec redis redis-cli ping                          # PONG
+docker compose exec redis redis-cli --scan --pattern "vaultai:*"  # rate-limit keys such as vaultai:rl:/bills/upload:127.0.0.1 (live 60 s)
+docker compose exec redis redis-cli monitor                       # live feed; Ctrl+C to stop
+```
+
+**Langfuse:** open your project at the base URL from `.env`, then **Tracing → Traces**, filter the environment to your `ENV` value. A bill upload is one `POST /bills/upload` trace containing a `bill_extract` generation (model, tokens, duration, redacted prompt with `[image not recorded]`, and the raw JSON the model returned). A plan is a `POST /plans/...` trace with one span per graph node. Verify your keys with `python -m app.observability.tracing` (prints "credentials OK").
+
+### 9. Run the tests
+
+```powershell
+cd backend
+pytest -q                                   # everything
+pytest -q tests/test_bills_text.py tests/test_bills_api.py tests/test_migration_bills.py   # only V5
+```
+No test touches real Redis, Langfuse, Groq or Neon: the suite clears `REDIS_URL` and the Langfuse keys, uses `fakeredis`, a fake LLM, in-memory SQLite and files built in memory.
+
+Frontend checks:
+```powershell
+cd vaultai-frontend
+npx tsc --noEmit
+npm run lint
+```
+
+### 10. Deploy
+
+- **Backend (Hugging Face Space `gaggaranushka/VAULT`):** merging to `main` runs `.github/workflows/sync-to-hf-space.yml`, which needs a repository secret `HF_TOKEN` (write access to the Space). Set the Space's **Secrets** to the variables in [Deployment](#deployment). Leave `REDIS_URL` and `METRICS_TOKEN` unset on the free Space.
+- **Database:** apply new migrations to the production Neon database **before** or together with the deploy, in order, after rehearsing on a Neon branch.
+- **Frontend (Vercel):** import `vaultai-frontend`, set `NEXT_PUBLIC_API_URL` to the Space URL.
+
+### 11. Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| `alembic` fails with `could not translate host name ... neon.tech` | Flaky DNS (often a phone hotspot). Retry; or for that terminal only `$env:PGHOSTADDR="<IPv4 of the host>"`; or set the Wi-Fi adapter's DNS to `1.1.1.1,8.8.8.8` from an admin PowerShell (`Set-DnsClientServerAddress -InterfaceAlias "WiFi" -ServerAddresses 1.1.1.1,8.8.8.8`). |
+| `Redis unavailable (TimeoutError ...)` although Redis runs | You used `localhost`, which can resolve to IPv6 first on Windows. Use `127.0.0.1` in `REDIS_URL`. |
+| `/metrics` returns 404 | `METRICS_TOKEN` is not set (this is intentional) — set it and restart uvicorn. |
+| `/metrics` returns 401 | The token differs from `ops/secrets/metrics_token` (no trailing newline allowed). |
+| Prometheus target DOWN with `connection refused` | Start uvicorn with `--host 0.0.0.0`. |
+| Metrics output has only `# HELP`/`# TYPE` lines | No events yet. Use the app (scan a bill, create a plan) and run it again. |
+| Grafana rejects `admin` with your new password | Grafana applies `GRAFANA_ADMIN_PASSWORD` only when it first creates its database. Run `docker compose exec grafana grafana cli admin reset-admin-password "<password>"`. |
+| Grafana login with an email fails | The username is `admin`, not an email. |
+| Bill stays on "Reading…" for over 2 minutes | The server marks it failed after 120 s. Read the uvicorn log for the real reason and upload again. |
+| Bill says "The AI service could not analyse this bill right now" | Look at the `llm call node=bill_extract` log line: `http=404` wrong `BILL_VISION_MODEL`; `http=429` Groq free-tier limit, wait a minute; `finish=length` set `BILL_VISION_REASONING_EFFORT=none`. |
+| Re-uploading a bill shows the old (empty) result | It is a duplicate of an earlier upload. Delete the old bill on the Bills page, then upload again. |
+| `datetime.UTC` import error in a script | You used a Python older than 3.11. Run the venv's Python. |
+| HF Space build fails with binary files | The Space only receives a snapshot of `Dockerfile`, `README.md` and `backend/`; do not commit uploads or databases (`backend/uploads/`, `backend/test.db` are ignored). |
+
+---
+
+## 📡 API Reference
+
+Interactive docs: `/docs`. All routes except `/auth/*`, `/health` and `/` need `Authorization: Bearer <access token>`.
+
+### Core
+
+| Endpoint | Description |
+|----------|-------------|
+| `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh` | Account and tokens (register and login are rate-limited) |
+| `GET /me`, `GET /health`, `GET /` | Current user, health, status text |
+| `GET/POST /expenses/`, `PUT/DELETE /expenses/{id}`, `GET /expenses/stats` | Expense ledger |
+| `GET /insights/trends`, `POST /insights/trends`, `GET /executions/{id}` | V2 insight generation and polling |
+| `POST /rag/upload`, `GET /rag/documents`, `GET /rag/documents/{id}/status`, `DELETE /rag/documents/{id}` | RAG documents |
+| `GET /system/metrics` | App-level health figures for the Runs page |
+| `GET /metrics` | Prometheus exposition; 404 unless `METRICS_TOKEN` is set, then Bearer token |
+
+### Bill endpoints (V5)
+
+| Endpoint | Description |
+|---|---|
+| `POST /bills/upload` | Multipart field `file`. `202` + bill (status `processing`), or `200` with `duplicate: true`. Errors: `400` empty, `413` over 8 MB, `415` unsupported type, `429` rate limit |
+| `GET /bills` | Your bills, newest first (max 50) |
+| `GET /bills/{id}` | One bill; poll until `status` is `ready` or `failed` |
+| `POST /bills/{id}/confirm` | Create expenses from the reviewed rows. `409` if the bill is not `ready` |
+| `DELETE /bills/{id}` | Remove the bill (saved expenses stay) |
+
+Bill statuses: `processing` → `ready` → `confirmed`, or `failed` (with a user-safe `error`).
+
+`GET /bills/{id}` (ready):
+```json
+{
+  "id": 12, "status": "ready", "original_filename": "bill.jpg", "content_type": "image/jpeg",
+  "page_count": 1, "source": "vision", "duplicate": false, "error": null,
+  "draft": {
+    "merchant": "Cafe Test", "bill_date": "2026-11-20", "currency": "INR", "total": 450.0,
+    "items": [{"description": "Burger", "amount": 300.0, "quantity": 1.0, "category": "Food"}],
+    "warnings": [], "source": "vision"
+  }
+}
+```
+
+`POST /bills/{id}/confirm`:
+```json
+{
+  "merchant": "Cafe Test",
+  "expenses": [
+    {"amount": 300, "category": "Food", "description": "Burger", "expense_date": "2026-11-20", "predicted_category": "Food"}
+  ]
+}
+```
+Returns `{"created": 1, "expense_ids": [57]}`. `predicted_category` lets the server record your corrections.
+
+### Plan endpoints (V3)
 
 #### `POST /plans/budget`
-Create a budget plan directly.
 ```json
 {
   "income_monthly": 80000,
@@ -459,7 +808,6 @@ Create a budget plan directly.
 ```
 
 #### `POST /plans/invest`
-Create an investment allocation plan.
 ```json
 {
   "investment_amount": 50000,
@@ -472,7 +820,6 @@ Create an investment allocation plan.
 `risk_profile` must be one of: `conservative`, `moderate`, `aggressive`
 
 #### `POST /plans/goal`
-Create a savings / goal plan.
 ```json
 {
   "goal_type": "savings",
@@ -488,7 +835,7 @@ Create a savings / goal plan.
 `goal_type` must be one of: `savings`, `emergency_fund`, `purchase`, `education`, `retirement`
 
 #### `POST /plans/chat` ⭐ Primary endpoint
-Natural language entry point. Backend classifies intent and returns `422` with missing fields if any required params are absent.
+Natural language entry point. The backend classifies intent and returns `422` with missing fields if any required params are absent.
 ```json
 {
   "message": "Help me budget with 80000 monthly income",
@@ -502,13 +849,10 @@ Natural language entry point. Backend classifies intent and returns `422` with m
 }
 ```
 
-#### `GET /plans/{plan_id}`
-Fetch a stored plan by integer ID.
+#### `GET /plans/{plan_id}` and `GET /plans/{plan_id}/trace`
+Fetch a stored plan, or only its execution trace.
 
-#### `GET /plans/{plan_id}/trace`
-Fetch only the execution trace (lightweight diagnostics).
-
-### Response Shape (`PlanResponse`)
+### Response shape (`PlanResponse`)
 
 ```typescript
 {
@@ -525,81 +869,75 @@ Fetch only the execution trace (lightweight diagnostics).
 
 ### `projected_outcomes` keys by plan type
 
-**Budget:**
-```
-monthly_savings, annual_savings, savings_rate,
-budget_allocation, optimizer_used
-```
+**Budget:** `monthly_savings, annual_savings, savings_rate, budget_allocation, optimizer_used`
 
-**Invest:**
-```
-equity_pct, debt_pct, liquid_pct,
-equity_amount, debt_amount, liquid_amount,
-total_allocated, risk_profile, allocation_method
-```
+**Invest:** `equity_pct, debt_pct, liquid_pct, equity_amount, debt_amount, liquid_amount, total_allocated, risk_profile, allocation_method`
 
-**Goal (standard):**
-```
-goal_type, feasibility_label, target_amount,
-projected_balance, gap_amount, surplus,
-months_to_goal, coverage_ratio,
-contribution_required, total_to_contribute
-```
+**Goal (standard):** `goal_type, feasibility_label, target_amount, projected_balance, gap_amount, surplus, months_to_goal, coverage_ratio, contribution_required, total_to_contribute`
 
-**Goal (debt):**
-```
-goal_type, outstanding, monthly_payment, total_months,
-total_interest_paid, total_paid, feasibility_label,
-coverage_ratio, payoff_schedule[]
-```
+**Goal (debt):** `goal_type, outstanding, monthly_payment, total_months, total_interest_paid, total_paid, feasibility_label, coverage_ratio, payoff_schedule[]`
 
 ---
 
-## ✨ V3 Features
+## ✨ Features
+
+### Bill Scanner (V5)
+- ✅ PDF, JPG, PNG and WEBP bills, including handwritten ones
+- ✅ Text PDFs read locally; photos and scans read by a vision model
+- ✅ Duplicate detection, background processing, polling with timeout
+- ✅ Editable review table with warnings, merge-into-one and add / remove lines
+- ✅ All-or-nothing save; category corrections recorded for the future classifier
+- ✅ File never stored; pictures never sent to Langfuse
 
 ### Strategy Lab (Chat)
 - ✅ Natural language plan creation via `/plans/chat`
-- ✅ HITL inline forms — backend drives what fields are needed
-- ✅ Expense logging from chat (`"Add ₹500 groceries today"`)
-- ✅ Expense deletion from chat
-- ✅ Plan saved to localStorage for My Plans page
-- ✅ Plan card inline in chat with confidence and outcome metrics
-- ✅ Graph trace collapsible per message
+- ✅ HITL inline forms — the backend drives what fields are needed
+- ✅ Expense logging from chat (`"Add ₹500 groceries today"`) and expense deletion
+- ✅ Plan card inline in chat with confidence and outcome metrics; collapsible graph trace
 
 ### Budget Planning
 - ✅ Deterministic budget optimiser (linear programming)
 - ✅ V2 spending data feeds the plan automatically
-- ✅ Income, inflation rate, min savings rate display
-- ✅ Monthly and annual savings projection
-- ✅ Degraded fallback when optimiser unavailable
+- ✅ Monthly and annual savings projection; degraded fallback when the optimiser is unavailable
 
 ### Investment Planning
-- ✅ Three risk profiles with fixed allocation templates
-- ✅ Per-bucket amounts (equity / debt / liquid)
+- ✅ Three risk profiles with fixed allocation templates and per-bucket amounts
 - ✅ LLM narration guardrailed against raw price data
 - ✅ External data freshness indicator (live / cached / fallback)
-- ✅ Horizon display (months → years)
 
 ### Goal Planning
 - ✅ Standard goals: savings, emergency fund, purchase, education, retirement
-- ✅ Feasibility label: `FEASIBLE / STRETCH / INFEASIBLE`
-- ✅ Coverage ratio and gap/surplus amounts
-- ✅ Required monthly contribution calculation
-- ✅ Debt payoff path: amortisation table with interest/principal columns
-- ✅ Multi-goal tradeoff allocation
+- ✅ Feasibility label `FEASIBLE / STRETCH / INFEASIBLE`, coverage ratio, gap / surplus, required monthly contribution
+- ✅ Debt payoff path with amortisation table; multi-goal tradeoff allocation
 
 ### Frontend Infrastructure
-- ✅ `ApiError` class — status + detail always available in catch blocks
+- ✅ `ApiError` class — status and detail always available in catch blocks
 - ✅ All plan pages read raw `projected_outcomes` (no fragile field mapping)
-- ✅ `toGraphNodes()` — converts backend `string[]` trace to typed `GraphNode[]`
-- ✅ `PlanConfidence` component accepts shaped confidence object
+- ✅ `toGraphNodes()` converts the backend `string[]` trace to typed nodes
 - ✅ Auth redirect via `ApiError.status === 401`
+
+---
+
+## 🛰️ Operations & Observability
+
+| Concern | Tool | Where it runs |
+|---|---|---|
+| Metrics | `prometheus-client` → Prometheus → Grafana | local Compose stack |
+| Traces & LLM calls | Langfuse (Cloud) | local and production |
+| Cache / rate limits | Redis (optional) | local Compose; production uses the in-memory fallback |
+| Request correlation | `X-Request-ID` + log format `time \| LEVEL \| request-id \| message` | everywhere |
+
+> The production Space is a single free container, so it cannot run Prometheus or Redis next to the API. In production, observability is Langfuse plus the Space logs. Prometheus and Grafana are for local development.
+
+**Metrics exposed:** `vaultai_http_requests_total{method,route,status}`, `vaultai_http_request_duration_seconds`, `vaultai_http_requests_in_progress`, `vaultai_llm_requests_total{node,model,status}`, `vaultai_llm_latency_seconds`, `vaultai_llm_tokens_total{node,model,kind}`, `vaultai_llm_retries_total`, `vaultai_llm_finish_total{node,model,reason}`, `vaultai_cache_total{cache,result}`, `vaultai_ratelimit_blocked_total{limiter}`, `vaultai_redis_errors_total{component}`, `vaultai_redis_degraded`, `vaultai_bills_total{outcome,source}`, `vaultai_bill_processing_seconds{source}`.
+
+**Tracing privacy:** only `/plans`, `/insights`, `/executions`, `/rag` and `/bills` (not polled `GET /bills/*`) are traced. Prompts and answers are redacted first (emails, phone numbers, card numbers checked with Luhn, account numbers, PAN, IFSC, API keys, tokens). Pictures are replaced by `[image not recorded]`. Graph state and user ids are never sent; users appear only as a keyed hash. `LANGFUSE_CAPTURE_CONTENT=false` sends timings and sizes only.
 
 ---
 
 ## 🚢 Deployment
 
-### Production Endpoints
+### Production endpoints
 
 | Service | URL |
 |---------|-----|
@@ -607,7 +945,7 @@ coverage_ratio, payoff_schedule[]
 | **Backend API** | https://gaggaranushka-vault.hf.space/ |
 | **API Docs** | https://gaggaranushka-vault.hf.space/docs |
 
-### Environment Variables
+### Environment variables
 
 #### Backend (Hugging Face Spaces → Settings → Variables and secrets)
 ```env
@@ -624,7 +962,7 @@ QDRANT_API_KEY=your-qdrant-key
 LLM_DEFAULT_MODEL=openai/gpt-oss-20b      # any Groq chat model id
 LLM_REASONING_EFFORT=low                  # low | medium | high. Sent automatically as "low" for gpt-oss models; never sent to other models unless set
 
-# Bill scanner (V5). Both optional: these are the defaults.
+# Bill scanner (V5). All optional: these are the defaults.
 BILL_EXTRACT_MODEL=                       # text model for PDFs with a text layer; empty = LLM_DEFAULT_MODEL
 BILL_VISION_MODEL=qwen/qwen3.8-27b        # Groq vision model for photos, scans and handwriting
 BILL_VISION_REASONING_EFFORT=             # only if the vision model supports it (for example none); empty = not sent
@@ -649,70 +987,79 @@ Use **Secrets** (not Variables) for every key, token and password. Variables are
 NEXT_PUBLIC_API_URL=https://gaggaranushka-vault.hf.space
 ```
 
-#### Local Development
+#### Local development
 ```env
 # vaultai-frontend/.env.local
 NEXT_PUBLIC_API_URL=http://localhost:8000
 ```
 
-### HF Spaces Notes
-- Backend deployed as Docker container (`sdk: docker`)
+### HF Spaces notes
+- Backend deployed as a Docker container (`sdk: docker`); the image no longer needs any system OCR package
 - `ProxyHeadersMiddleware` enabled — HF nginx terminates SSL, uvicorn sees HTTP
-- `HTTPSRedirectMiddleware` removed — would cause redirect loop behind proxy
+- `HTTPSRedirectMiddleware` removed — it would cause a redirect loop behind the proxy
 - CORS: `allow_origins=["http://localhost:3000", "https://*.vercel.app"]`
-- Trailing slash stripped on frontend (`apiFetch`) to avoid nginx 301 → CORS preflight failure
+- The frontend strips trailing slashes (`apiFetch`) to avoid an nginx 301 → CORS preflight failure
+- The Space disk is ephemeral and there is one worker: that is why the in-memory fallbacks exist and why nothing is stored on disk
 
 ---
 
-## 🔄 V3 Development Phases
+## 🔄 Development Phases (V3)
 
 ### Phase 1 ✅ — Agent Foundation
-- LangGraph graph scaffold
-- `VaultAIState` TypedDict
-- `PlanType` enum (`BUDGET`, `INVEST`, `GOAL`, `SIMULATE`, `COMBINED`)
-- Intent classifier node
-- `make_initial_state()` helper
-- Plan DB model + migration
+LangGraph scaffold, `VaultAIState`, `PlanType` enum, intent classifier, `make_initial_state()`, Plan model + migration.
 
 ### Phase 2 ✅ — `/plans/budget`
-- `budget_optimize` node (linear programming)
-- `budget_validate` checkpoint
-- `budget_explain` (LLM narration)
-- `plan_persist` node
-- `POST /plans/budget` endpoint live
+`budget_optimize` (linear programming), `budget_validate`, `budget_explain`, `plan_persist`, endpoint live.
 
 ### Phase 3 ✅ — `/plans/invest`
-- `invest_allocate` node (deterministic templates)
-- External market rate fetcher with fallback
-- `invest_validate` checkpoint
-- `invest_explain` (guardrailed LLM)
-- `POST /plans/invest` endpoint live
+`invest_allocate` (templates), market rate fetcher with fallback, `invest_validate`, guardrailed `invest_explain`, endpoint live.
 
 ### Phase 4 ✅ — `/plans/goal`
-- `goal_simulate` node
-- `goal_feasibility()`, `contribution_required()`
-- `debt_payoff_schedule()` sub-path
-- `multi_goal_tradeoff()` sub-path
-- `goal_validate` + `goal_explain`
-- `POST /plans/goal` endpoint live
+`goal_simulate`, `goal_feasibility()`, `contribution_required()`, `debt_payoff_schedule()`, `multi_goal_tradeoff()`, `goal_validate` + `goal_explain`, endpoint live.
 
-### Phase 5 ✅ — `/plans/chat` + Full UI
-- `POST /plans/chat` with server-side intent classification
-- `GET /plans/{id}` + `GET /plans/{id}/trace`
-- Strategy Lab ChatInterface with HITL
-- Budget / Invest / Goal plan detail pages
-- My Plans page with localStorage persistence
-- `ApiError` class + unified error handling
+### Phase 5 ✅ — `/plans/chat` + full UI
+Server-side intent classification, `GET /plans/{id}` and trace, Strategy Lab with HITL, plan detail pages, My Plans with localStorage, `ApiError`.
 
 ### Phase 6 🔜 — Simulate + Combined
-- `POST /plans/simulate` — What-If Simulator
-- `POST /plans/combined` — Multi-plan optimizer
-- SimulateForm UI
-- Combined plan view
+`POST /plans/simulate`, `POST /plans/combined`, SimulateForm UI, combined plan view.
 
 ---
 
 ## 🚧 Challenges & Solutions
+
+### V5 Challenges (Bill Scanner)
+
+#### **A. Handwritten bills came back with no items or missed items**
+- **Problem:** The first version used Tesseract OCR and then an LLM. Tesseract reads printed text well but not handwriting; the LLM then had garbled text and returned an empty list or skipped lines. The pipeline reported success because nothing technically failed.
+- **Solution:** Replaced OCR with a Groq vision model for photos, scans and handwriting (text PDFs still use `pypdf`). The item count is now right on handwritten bills. This also removed the system `tesseract-ocr` package from the Docker image, `pytesseract`, the OCR-confidence fields and the stored OCR text (migration `c7e2f4a91b08` drops the two columns). The privacy trade-off (images go to Groq) is stated on the Bills page.
+- **Still open:** a few words and digits are misread (for example roti read as raita, a 2 read as 3). The prompt now prefers common item names for the kind of shop and tells the model to cross-check quantity × rate and the bill total, which helps but does not remove the errors. They are fixed on the review screen.
+
+#### **B. Money parsing bugs found by offline checks**
+- **Problem:** `to_number("Rs. 99")` returned `0.99` (the dot after "Rs" was read as a decimal point) and `".5"` returned `5.0`.
+- **Solution:** One precise number regex that accepts a leading-dot decimal only when it is not glued to a letter or digit, with tests for `Rs. 99`, `Rs.99.50`, `₹.75`, `-.5`, `12.` and `1,50,000`.
+
+#### **C. Migrations without `--autogenerate`, and a drift Alembic caught**
+- **Problem:** Autogenerated migrations can silently conflict, so they are not used. After the hand-written bills migration, `alembic check` reported drift: an index `idx_plans_user_hash` existed in the database but not in the model.
+- **Solution:** Declared the index on the `Plan` model. A guard test builds the tables from the migrations in SQLite and compares them with the models, so a model change without a migration fails the suite. The OCR removal was a second hand-written revision with its own up / down tests instead of editing an already-applied one.
+
+#### **D. Polling created a Langfuse trace per poll**
+- **Problem:** The Bills page asks `GET /bills/{id}` every 2.5 s while a bill is read, and `/bills` is traced, so one upload produced a dozen traces and burned the free quota.
+- **Solution:** `UNTRACED_GET_PREFIXES` excludes polled GETs under `/bills`; uploads (POST) are still traced, with the background processing inside the same trace. A test asserts five polls create no spans and one upload creates exactly one.
+
+#### **E. A bill photo would have been sent to Langfuse**
+- **Problem:** Vision messages carry the picture as a base64 data URL in a list of content parts. The redaction helper assumed text and would have stringified the whole image into the trace.
+- **Solution:** `redact_messages` now handles content parts: text parts are redacted, image parts become `[image not recorded]`, unknown parts become a placeholder. A test proves no base64 reaches the output.
+
+#### **F. Neon unreachable from the terminal on a phone hotspot**
+- **Problem:** `alembic upgrade head` failed with `could not translate host name ... neon.tech` although name resolution worked from other tools. The hotspot's DNS resolver was dropping some lookups, and it returned after every network change.
+- **Solution:** Retry, a one-terminal `PGHOSTADDR` workaround, and the permanent fix of giving the Wi-Fi adapter public DNS servers. No code change was needed.
+
+#### **G. Smaller problems**
+- **Python 3.10 vs 3.11:** a quick script failed on `datetime.UTC` because the shell's `python` was 3.10. Use the venv's Python.
+- **Test imports:** `tests/` has no `__init__.py`, so a shared PDF builder is imported as `from test_bills_text import make_pdf`.
+- **Patch leakage:** the all-or-nothing confirm test patches `AsyncSession.commit`; it uses `monkeypatch.context()` so the patch ends with its block.
+- **Retrying a failed bill:** the file is not kept, so a failed attempt cannot be re-run. Re-uploading the same file deletes the failed row and starts fresh, while a successful or in-progress duplicate returns the earlier result.
+- **Fake JSON from reasoning models:** replies can contain `<think>…</think>` notes or chatter. The parser strips them and falls back to the outermost `{…}`, so one repair call is rarely needed.
 
 ### V4 Challenges
 
@@ -732,41 +1079,50 @@ NEXT_PUBLIC_API_URL=http://localhost:8000
 - **Problem:** Langfuse's SDK has no way to set timings after a call, so a trace had to start before the request, and prompts contain budget figures.
 - **Solution:** A gateway span hook that opens the generation before the call. Redaction runs before anything enters the SDK (checksum-validated card numbers so lists of amounts survive), graph state is never sent, and tracing is a no-op without keys.
 
+#### **E. The GitHub Action could not reach the Space**
+- **Problem:** The deploy workflow failed with "Repository not found" (a wrong Space name, `VaultAI` instead of `VAULT`), and then Hugging Face rejected the push because old uploaded binaries existed in git history.
+- **Solution:** Corrected the Space name and changed the workflow to push a **one-commit snapshot** of only `Dockerfile`, `README.md` and `backend/`, so history and binaries never reach the Space.
+
+#### **F. Small operational snags**
+- **Grafana login:** the username is `admin`, not an email; extra duplicate Prometheus data sources were deleted, keeping the provisioned one.
+- **Hugging Face variable names:** must match `^[a-zA-Z][_a-zA-Z0-9]*$`; a stray character in the name was rejected.
+- **Stale status text:** the root endpoint still said "V2 API Running"; it now returns a neutral message.
+
 ### V3 Challenges
 
 #### **1. Backend has no memory between requests — HITL broken**
-- **Problem:** `/plans/chat` re-classifies from `body.message` every call. Frontend sent collected params but `apiFetch` threw a plain `Error`, not a typed error — `e.status` was always `undefined` so the 422 HITL branch never fired. User saw raw JSON string.
-- **Solution:** Added `ApiError` class with `.status` and `.detail`. Moved it before `apiFetch`. Fixed `apiFetch` to throw `ApiError` instead of `new Error(text)`. Frontend now checks `e.status === 422`, parses `e.detail` for missing field names, renders inline form.
+- **Problem:** `/plans/chat` re-classifies from `body.message` every call. The frontend sent collected params but `apiFetch` threw a plain `Error`, not a typed error, so `e.status` was always `undefined` and the 422 HITL branch never fired.
+- **Solution:** Added an `ApiError` class with `.status` and `.detail`, and `apiFetch` throws it. The frontend checks `e.status === 422`, parses `e.detail` for the missing field names and renders an inline form.
 
 #### **2. `plan.riskProfile.toLowerCase()` crash**
-- **Problem:** Plan detail pages typed state as `InvestPlan`/`BudgetPlan`/`GoalPlan` (camelCase frontend interfaces). `getPlan()` returns raw backend `PlanDetailResponse` (snake_case). `plan.riskProfile` was `undefined`.
-- **Solution:** All plan pages now use a local `RawPlan` interface matching the exact backend response. All fields read from `projected_outcomes` and `assumptions` by their real snake_case keys.
+- **Problem:** Plan detail pages typed state as camelCase frontend interfaces while `getPlan()` returns the raw snake_case backend response.
+- **Solution:** All plan pages use a local `RawPlan` interface matching the backend response and read from `projected_outcomes` and `assumptions` by their real keys.
 
 #### **3. `GraphExecutionTrace` type mismatch**
-- **Problem:** Component expects `GraphNode[]` (objects with `name/type/status/description`). Backend `graph_trace` is `string[]`. Passing typed `GraphNode[]` to `toGraphNodes(string[])` gave inverse type error.
-- **Solution:** Added `toGraphNodes(trace: string[])` helper in each plan page, infers node type from name, always called on `plan.graph_trace` (snake_case raw).
+- **Problem:** The component expects `GraphNode[]`; the backend `graph_trace` is `string[]`.
+- **Solution:** A `toGraphNodes(trace: string[])` helper infers node type from the name.
 
 #### **4. HITL form sends NaN**
-- **Problem:** HitlForm inputs were `type="number"`. Users typed `₹50000` — browser rejected non-numeric chars, value was `""`, `parseFloat("")` = `NaN`.
-- **Solution:** Changed inputs to `type="text" inputMode="decimal"`. All numeric `parse()` functions strip non-numeric chars first: `v.replace(/[^\d.]/g, '')`.
+- **Problem:** `type="number"` inputs rejected `₹50000`, so `parseFloat("")` gave `NaN`.
+- **Solution:** `type="text" inputMode="decimal"` and parse functions that strip non-numeric characters first. The V5 review table uses the same pattern.
 
 #### **5. Expense description always null**
-- **Problem:** Description regex only matched after `for|on|bought|of`. `"Add ₹500 groceries today"` has none of these before "groceries".
-- **Solution:** Word-filter approach — slice text after the amount, remove stop words and date words, remaining words are the description.
+- **Problem:** The description regex only matched after `for|on|bought|of`.
+- **Solution:** A word-filter approach — take the text after the amount, drop stop words and date words, keep the rest.
 
 #### **6. CORS + HTTPS redirect on HF Spaces**
-- **Problem:** HF nginx terminates SSL. `HTTPSRedirectMiddleware` caused redirect loop. Redirect on `expenses/` → `expenses` caused CORS preflight failure.
-- **Solution:** Removed `HTTPSRedirectMiddleware`, added `ProxyHeadersMiddleware`. Frontend strips trailing slashes in `apiFetch`.
+- **Problem:** HF nginx terminates SSL, so `HTTPSRedirectMiddleware` caused a redirect loop, and a redirect on `expenses/` broke the CORS preflight.
+- **Solution:** Removed the redirect middleware, added `ProxyHeadersMiddleware`, and the frontend strips trailing slashes.
 
-### V2 Challenges (Preserved)
+### V2 Challenges (preserved)
 
-#### **7. LLM Hallucination** — Multi-layer numeric validation guards
-#### **8. Source Freshness** — Source hash from (expenses + RAG docs + pipeline version)
-#### **9. Confidence Quantification** — 4-signal weighted formula
-#### **10. Execution State** — State machine PENDING → RUNNING → SUCCESS/FALLBACK/FAILED
-#### **11. Frontend-Backend Sync** — Polling at 2.5s intervals with unmount cleanup
-#### **12. Qdrant Index** — Created payload indexes for `user_id` and `active`
-#### **13. Environment Variables** — PowerShell `Set-Content` with UTF-8 encoding
+7. **LLM hallucination** — multi-layer numeric validation guards
+8. **Source freshness** — source hash from (expenses + RAG docs + pipeline version)
+9. **Confidence quantification** — 4-signal weighted formula
+10. **Execution state** — state machine PENDING → RUNNING → SUCCESS / FALLBACK / FAILED
+11. **Frontend-backend sync** — polling at 2.5 s intervals with unmount cleanup
+12. **Qdrant index** — payload indexes for `user_id` and `active`
+13. **Environment variables** — PowerShell `Set-Content` with UTF-8 encoding
 
 ---
 
@@ -775,13 +1131,16 @@ NEXT_PUBLIC_API_URL=http://localhost:8000
 > Full V2 documentation preserved below.
 
 ### V2 Overview
-VaultAI V2 is a deterministic financial intelligence platform transforming raw expense data into validated insights using AI-powered reasoning backed by mathematical validation.
+VaultAI V2 is a deterministic financial intelligence platform that turns raw expense data into validated insights using AI-powered reasoning backed by mathematical validation.
 
 ### V2 Architecture
-- **Orchestrator** (Phase 3) — state machine, execution tracking, source hash
-- **Validation Layer** (Phase 4) — numeric guards, claim verification, RAG support check
-- **Confidence Scoring** — `0.4×coverage + 0.3×window + 0.2×stability + 0.1×rag`
-- **Artifact System** — persistent insight storage with cache invalidation
+- **Orchestrator** — state machine, execution tracking, source hash
+- **Validation layer** — numeric guards, claim verification, RAG support check
+- **Confidence scoring** — `0.4×coverage + 0.3×window + 0.2×stability + 0.1×rag`
+- **Artifact system** — persistent insight storage with cache invalidation
+
+### V2 Tech stack
+FastAPI, SQLAlchemy async, Neon Postgres, Alembic, Qdrant Cloud, Sentence Transformers (`all-MiniLM-L6-v2`), `pypdf` for document parsing, Groq LLM, Next.js frontend.
 
 ### V2 Endpoints
 | Endpoint | Description |
@@ -792,8 +1151,8 @@ VaultAI V2 is a deterministic financial intelligence platform transforming raw e
 | `POST /rag/upload` | Upload RAG document |
 | `GET /rag/documents` | List user documents |
 
-### V2 Feature Status
-- ✅ Rolling window analytics (30/60/90 days)
+### V2 Feature status
+- ✅ Rolling window analytics (30 / 60 / 90 days)
 - ✅ LLM explanations with RAG grounding
 - ✅ Multi-guard validation (numeric, claim, RAG)
 - ✅ Confidence scoring (0–100%)
@@ -803,66 +1162,22 @@ VaultAI V2 is a deterministic financial intelligence platform transforming raw e
 
 ---
 
-## 🛠️ Installation
+## 🧪 Testing
 
-### Prerequisites
-- **Python 3.11+**
-- **Node.js 20.9+** (required by Next.js 16)
-- **PostgreSQL** (or Neon account)
-- **Qdrant Cloud** account
-- **Groq API** key
-- *Optional:* **Docker Desktop** (local Redis / Prometheus / Grafana), a free **Langfuse** account (tracing)
+| Suite | Covers |
+|---|---|
+| `test_auth.py`, `test_expenses.py`, `test_expense_model.py`, `test_categories.py`, `test_files.py` | Accounts, ledger, DB constraint, categories, safe filenames |
+| `test_router.py`, `test_budget_load.py`, `test_invest_agent.py`, `test_goal_agent.py`, `test_simulation.py`, `test_e2e.py` | Intent routing, agents, deterministic math, end-to-end plans |
+| `test_llm_gateway.py` | Retries, typed errors, empty completions, reasoning effort, hooks |
+| `test_metrics.py`, `test_redis_layer.py`, `test_request_id.py`, `test_tracing.py` | `/metrics` auth, rate limiter and cache fallback, request ids, redaction, tracing and the picture-safe messages |
+| `test_bills_text.py` | Number and date parsing, file sniffing, PDF text vs scan, image encoding, prompts, repair, sanity checks, vision calls |
+| `test_bills_api.py` | Upload limits, duplicates, privacy between users, confirm (all-or-nothing, corrections), failures, rate limit, metrics |
+| `test_migration_bills.py` | One Alembic head, models and migrations agree, up and down, data kept when columns are dropped |
 
-### Backend Setup
-
-```bash
-# Clone repository
-git clone https://github.com/anushkagaggar/vaultai.git
-cd vaultai
-
-# Create virtual environment
-python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
-
-# Install dependencies (the backend lives in backend/)
+```powershell
 cd backend
-pip install -r requirements.txt
-
-# Configure environment
-# Create backend/.env with the variables listed in the Deployment section
-# (at minimum: ENV, SECRET_KEY, DATABASE_URL, SYNC_DATABASE_URL, GROQ_API_KEY)
-
-# Run migrations
-alembic upgrade head
-
-# Run the tests
 pytest -q
-
-# Start server
-uvicorn app.main:app --reload --port 8000
 ```
-
-For metrics, Redis and tracing locally, see [Operations & Observability](#operations--observability-v4).
-
-### Frontend Setup
-
-```bash
-cd vaultai-frontend
-
-# Install dependencies
-npm install
-
-# Configure environment
-echo "NEXT_PUBLIC_API_URL=http://localhost:8000" > .env.local
-
-# Start dev server
-npm run dev
-```
-
-### Access
-- **Frontend:** http://localhost:3000
-- **Backend:** http://localhost:8000
-- **API Docs:** http://localhost:8000/docs
 
 ---
 
@@ -883,7 +1198,8 @@ MIT License — see [LICENSE](LICENSE) for details.
 - **V1 Release:** [v1.0.0](https://github.com/anushkagaggar/vaultai/releases/tag/v1.0.0)
 - **V2 Release:** [v2.0.0](https://github.com/anushkagaggar/vaultai/releases/tag/v2.0.0)
 - **V3 Release:** [v3.0.0](https://github.com/anushkagaggar/vaultai/releases/tag/v3.0.0)
-- **V3 (main):** [github.com/anushkagaggar/vaultai](https://github.com/anushkagaggar/vaultai)
+- **V4 Release:** [v4.0.0](https://github.com/anushkagaggar/vaultai/releases/tag/v4.0.0)
+- **Repository:** [github.com/anushkagaggar/vaultai](https://github.com/anushkagaggar/vaultai)
 - **Frontend:** [vaultai-frontend.vercel.app](https://vaultai-frontend.vercel.app/)
 - **Backend:** [gaggaranushka-vault.hf.space](https://gaggaranushka-vault.hf.space/)
 - **API Docs:** [gaggaranushka-vault.hf.space/docs](https://gaggaranushka-vault.hf.space/docs)
