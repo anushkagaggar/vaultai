@@ -12,7 +12,7 @@ pinned: false
 
 **Intelligent Financial Strategy Platform — Track, Scan, Plan, Invest, Simulate**
 
-> V5 adds the **Bill Scanner**: upload a PDF, a photo or a handwritten bill, check what was read, and save it as expenses. It sits on the V4 operations layer (metrics, tracing, Redis, request IDs, one LLM gateway) and the V3 strategy product. V3 and V2 documentation is kept below.
+> V5 is live. It adds the **Bill Scanner**: upload a PDF, a photo or a handwritten bill, check what was read, and save it as expenses. It sits on the V4 operations layer (metrics, tracing, Redis, request IDs, one LLM gateway) and the V3 strategy product. V3 and V2 documentation is kept below.
 
 ## 📋 Table of Contents
 
@@ -47,7 +47,7 @@ VaultAI started as a secure expense ledger (V1), became a validated insight engi
 | V2 — Insight Engine | [`v2.0.0`](https://github.com/anushkagaggar/vaultai/releases/tag/v2.0.0) | Descriptive analytics + validation |
 | V3 — Strategy Lab | [`v3.0.0`](https://github.com/anushkagaggar/vaultai/releases/tag/v3.0.0) | Prescriptive planning + agent graph |
 | V4 — Ops Foundation | [`v4.0.0`](https://github.com/anushkagaggar/vaultai/releases/tag/v4.0.0) | LLM gateway, metrics, tracing, Redis, request IDs |
-| V5 — Bill Scanner | in development (branch `dev-v5`) | PDF / photo / handwritten bills → reviewed expenses |
+| V5 — Bill Scanner | [`v5.0.0`](https://github.com/anushkagaggar/vaultai/releases/tag/v5.0.0) | PDF / photo / handwritten bills → reviewed expenses |
 
 ---
 
@@ -1199,6 +1199,7 @@ MIT License — see [LICENSE](LICENSE) for details.
 - **V2 Release:** [v2.0.0](https://github.com/anushkagaggar/vaultai/releases/tag/v2.0.0)
 - **V3 Release:** [v3.0.0](https://github.com/anushkagaggar/vaultai/releases/tag/v3.0.0)
 - **V4 Release:** [v4.0.0](https://github.com/anushkagaggar/vaultai/releases/tag/v4.0.0)
+- **V5 Release:** [v5.0.0](https://github.com/anushkagaggar/vaultai/releases/tag/v5.0.0)
 - **Repository:** [github.com/anushkagaggar/vaultai](https://github.com/anushkagaggar/vaultai)
 - **Frontend:** [vaultai-frontend.vercel.app](https://vaultai-frontend.vercel.app/)
 - **Backend:** [gaggaranushka-vault.hf.space](https://gaggaranushka-vault.hf.space/)
