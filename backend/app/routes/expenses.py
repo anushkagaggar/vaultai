@@ -9,6 +9,7 @@ from app.models.user import User
 from app.schemas.expense import ExpenseCreate, ExpenseOut, ExpenseParseOut, ExpenseParseRequest
 from app.middleware.ratelimit import rate_limited
 from app.services.expense_parser import ParseFailed, parse_expenses
+from app.tools import queries
 from sqlalchemy.future import select
 from sqlalchemy import desc, func
 from app.schemas.expense import ExpenseUpdate
@@ -49,26 +50,12 @@ async def list_expenses(
     order_func = desc if order == "desc" else asc
 
 
-    # ---------------- BASE QUERY ----------------
+    # ---------------- FILTERS ----------------
+    # The same user/date/category conditions the data tools use (category matched case-insensitively).
 
     query = select(Expense).where(
-        Expense.user_id == current_user.id
+        *queries.expense_scope(current_user.id, from_date, to_date, category)
     )
-
-
-    # ---------------- CATEGORY FILTER ----------------
-
-    if category:
-        query = query.where(Expense.category == category)
-
-
-    # ---------------- DATE FILTER ----------------
-
-    if from_date:
-        query = query.where(Expense.expense_date >= from_date)
-
-    if to_date:
-        query = query.where(Expense.expense_date <= to_date)
 
 
     # ---------------- SORT + PAGINATION ----------------
@@ -194,45 +181,10 @@ async def expense_stats(
     current_user: User = Depends(get_current_user),
 ):
 
-    query = select(func.sum(Expense.amount)).where(
-        Expense.user_id == current_user.id
-    )
-
-    if from_date:
-        query = query.where(Expense.expense_date >= from_date)
-
-    if to_date:
-        query = query.where(Expense.expense_date <= to_date)
-
-    total_result = await db.execute(query)
-
-    total = total_result.scalar() or 0
-
-    # Group by category
-    category_query = select(
-        Expense.category,
-        func.sum(Expense.amount)
-    ).where(
-        Expense.user_id == current_user.id
-    )
-
-    if from_date:
-        category_query = category_query.where(Expense.expense_date >= from_date)
-
-    if to_date:
-        category_query = category_query.where(Expense.expense_date <= to_date)
-
-    category_query = category_query.group_by(Expense.category)
-
-    category_result = await db.execute(category_query)
-
-    rows = category_result.all()
-
-    by_category = {
-        category: amount for category, amount in rows
-    }
+    total, _ = await queries.spend_sum(db, current_user.id, from_date, to_date)
+    rows = await queries.category_totals(db, current_user.id, from_date, to_date)
 
     return {
         "total": total,
-        "by_category": by_category
+        "by_category": dict(rows)
     }

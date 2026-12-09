@@ -17,7 +17,7 @@ import asyncio
 import hashlib
 import logging
 import time
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 from typing import Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Response, UploadFile
@@ -30,7 +30,7 @@ from app.core.files import safe_filename
 from app.database import get_db
 from app.middleware.auth import get_current_user
 from app.middleware.ratelimit import rate_limit
-from app.models.bill import BillUpload, CategoryFeedback
+from app.models.bill import STALE_MESSAGE, BillUpload, CategoryFeedback, is_stale
 from app.models.expense import Expense
 from app.models.user import User
 from app.observability.metrics import BILL_PROCESSING_SECONDS, BILLS_PROCESSED
@@ -43,11 +43,9 @@ logger = logging.getLogger("vaultai.bills")
 router = APIRouter(prefix="/bills", tags=["bills"])
 
 MAX_UPLOAD_BYTES = 8 * 1024 * 1024
-STALE_AFTER = timedelta(seconds=120)       # a bill still "processing" after this is marked failed
 LIST_LIMIT = 50
 
 GENERIC_FAILURE = "Something went wrong while reading this bill. Please try again."
-STALE_MESSAGE = "Processing took too long and was stopped. Please upload the bill again."
 
 
 # ---------------------------------------------------------------------------
@@ -77,13 +75,8 @@ def to_out(bill: BillUpload, duplicate: bool = False) -> BillOut:
 
 def _expire_if_stale(bill: BillUpload) -> bool:
     """Mark a long-stuck 'processing' bill as failed (the worker died, e.g. the Space restarted)."""
-    if bill.status != "processing":
-        return False
-    started = bill.updated_at or bill.created_at
-    if started is None:
-        return False
     now = datetime.now(UTC).replace(tzinfo=None)        # DB timestamps are naive UTC
-    if now - started > STALE_AFTER:
+    if is_stale(bill.status, bill.updated_at or bill.created_at, now):
         bill.status = "failed"
         bill.error = STALE_MESSAGE
         return True

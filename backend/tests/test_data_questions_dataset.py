@@ -1,7 +1,7 @@
 """V7: the "Ask your data" question set must only use tools and arguments the catalogue defines.
 
-When backend/app/tools/ is built, a second test will check that its registry matches data_tools.json, so the
-dataset, the catalogue and the code can never drift apart.
+tests/test_tools.py checks that app/tools/registry.py matches data_tools.json and runs every question's calls,
+so the dataset, the catalogue and the code can never drift apart.
 """
 from __future__ import annotations
 

@@ -5,6 +5,9 @@ BillUpload       one uploaded bill and its extracted draft. The original file is
 CategoryFeedback every time the user changes a suggested category on the review screen.
                  This is the training data for the V8 category classifier.
 """
+from datetime import datetime, timedelta
+from typing import Optional
+
 from sqlalchemy import (
     JSON,
     CheckConstraint,
@@ -21,6 +24,18 @@ from sqlalchemy import (
 from app.models.base import Base
 
 BILL_STATUSES = ("processing", "ready", "confirmed", "failed")
+
+STALE_AFTER = timedelta(seconds=120)       # a bill still "processing" after this is treated as failed
+STALE_MESSAGE = "Processing took too long and was stopped. Please upload the bill again."
+
+
+def is_stale(status: str, started: Optional[datetime], now: datetime) -> bool:
+    """True when a bill has been 'processing' for too long (its worker died, e.g. the Space restarted).
+
+    One rule for both readers: routes/bills.py marks such a bill failed, and the read-only
+    bill_status tool reports it as failed without writing. Timestamps are naive UTC.
+    """
+    return status == "processing" and started is not None and now - started > STALE_AFTER
 
 
 class BillUpload(Base):
