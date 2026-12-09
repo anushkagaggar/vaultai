@@ -23,6 +23,9 @@ def _row(cells: list[str]) -> str:
 def render_suite(result: SuiteResult, gate_problems: Optional[list[str]] = None, max_failures: int = 25) -> str:
     """Markdown for one suite: headline numbers, weak spots, per-class table, confusion matrix, failures."""
     lines = [f"## {result.name}  ({result.n} rows)", ""]
+    shown = {k: v for k, v in result.meta.items() if k != "dataset"}
+    if shown:
+        lines += ["_" + ", ".join(f"{k}: {v}" for k, v in shown.items()) + "_", ""]
     for key, value in result.metrics.items():
         lines.append(f"- **{key}**: {_pct(value)}")
     if gate_problems is not None:

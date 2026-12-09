@@ -19,3 +19,16 @@
 router:
   accuracy: 0.855
   macro_f1: 0.85
+
+# expense_parse: baseline recorded 2026-12-10 (openai/gpt-oss-20b, expense_parse.jsonl, 62 rows, today fixed at
+# 2026-12-09): rows 90.3% (56/62), amount recall and precision 96.6%, category 94.6%, date 98.2%, errors 0.
+# Gated in --replay mode, where the score is identical every run. The floors sit about one row under the
+# baseline so a deliberate re-record (live replies vary a little) does not fail by chance, while a prompt or
+# code change that breaks 2+ rows does. The 6 known misses are listed in plan.md V7 results.
+# error_rate is not gated here (the gate only checks minimums); a replay miss already shows as a failed row.
+expense_parse:
+  row_accuracy: 0.88
+  amount_recall: 0.95
+  amount_precision: 0.95
+  category_accuracy: 0.92
+  date_accuracy: 0.96

@@ -12,6 +12,7 @@ from typing import Any, Callable
 # suite name -> module path. Add a line here when a suite is added.
 SUITE_MODULES: dict[str, str] = {
     "router": "evals.suites.router",
+    "expense_parse": "evals.suites.expense_parse",
 }
 
 

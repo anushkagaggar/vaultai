@@ -5,6 +5,11 @@
     python -m evals.run --suite all           # every registered suite
     python -m evals.run --suite router --gate # exit code 1 if thresholds.yaml is not met (used by CI)
 
+LLM suites (expense_parse, ...) call the model live by default:
+    python -m evals.run --suite expense_parse --record   # call the model and save replies (evals/recorded/)
+    python -m evals.run --suite expense_parse --replay   # answer from the saved replies: no network, no key
+Deterministic suites (router) ignore these flags.
+
 Prints a markdown scorecard and writes evals/results/results.json (git-ignored).
 """
 from __future__ import annotations
@@ -22,7 +27,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--suite", required=True, help=f"suite name or 'all' ({', '.join(suite_names())})")
     parser.add_argument("--gate", action="store_true", help="fail (exit code 1) when a metric is below thresholds.yaml")
     parser.add_argument("--no-write", action="store_true", help="do not write evals/results/results.json")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--record", action="store_true", help="LLM suites: call the model and save its replies")
+    mode.add_argument("--replay", action="store_true", help="LLM suites: answer from saved replies (no network)")
     args = parser.parse_args(argv)
+    args.llm_mode = "record" if args.record else "replay" if args.replay else "live"
 
     names = suite_names() if args.suite == "all" else [args.suite]
     try:
@@ -48,5 +57,19 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     return 1 if gate_failed else 0
 
 
+def _load_env() -> None:
+    """Read backend/.env (GROQ_API_KEY, model overrides) the way the server does at start-up.
+
+    Only on the command line: main() is also called by tests, which must never see real keys.
+    Values already set in the shell win over the file.
+    """
+    from pathlib import Path
+
+    from dotenv import load_dotenv
+
+    load_dotenv(Path(__file__).resolve().parent.parent / ".env", override=False)
+
+
 if __name__ == "__main__":
+    _load_env()
     raise SystemExit(main())
