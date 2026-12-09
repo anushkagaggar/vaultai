@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "notes": "Planned read-only tools for backend/app/tools/. Every tool receives user_id from the logged-in user (never as an argument), filters on it first, runs fixed SELECTs in a read-only transaction and caps its output. 'replaces' lists existing code whose logic moves INTO the tool, so it exists once.",
+  "periods": {
+    "named": ["today", "yesterday", "this_week", "last_week", "last_7_days", "this_month", "last_month", "last_30_days", "last_90_days", "this_year", "last_year", "all_time"],
+    "patterns": ["month:YYYY-MM", "day:YYYY-MM-DD", "range:YYYY-MM-DD..YYYY-MM-DD"],
+    "default": "last_30_days",
+    "resolved_by": "code (a resolve_period helper next to expense_parser.resolve_date), never by the LLM; weeks start on Monday"
+  },
+  "categories": ["Food", "Transport", "Shopping", "Utilities", "Health", "Entertainment", "Other"],
+  "tools": {
+    "spend_total": {
+      "does": "Total spent and number of expenses in a period, optionally for one category or matching a text.",
+      "args": {
+        "period": {"type": "period", "default": "last_30_days"},
+        "category": {"type": "category", "optional": true},
+        "text": {"type": "string", "optional": true, "max_len": 40}
+      },
+      "returns": "total, count, from_date, to_date",
+      "replaces": ["routes/expenses.py expense_stats (total part)", "analytics/trends.py monthly_comparison (sums)"]
+    },
+    "spend_by_category": {
+      "does": "Spending per category in a period, largest first, with each category's share of the total.",
+      "args": {
+        "period": {"type": "period", "default": "last_30_days"},
+        "limit": {"type": "int", "default": 7, "min": 1, "max": 7}
+      },
+      "returns": "rows of category, total, share; grand total",
+      "replaces": ["routes/expenses.py expense_stats (by_category part)", "analytics/trends.py top_categories"]
+    },
+    "compare_periods": {
+      "does": "Totals for two periods and the difference computed in code; optionally per category.",
+      "args": {
+        "period_a": {"type": "period"},
+        "period_b": {"type": "period"},
+        "category": {"type": "category", "optional": true},
+        "by_category": {"type": "bool", "default": false}
+      },
+      "returns": "a_total, b_total, difference, percent_change (null when b is 0); per-category rows when by_category",
+      "replaces": ["analytics/trends.py monthly_comparison"]
+    },
+    "largest_expenses": {
+      "does": "The biggest single expenses in a period.",
+      "args": {
+        "period": {"type": "period", "default": "last_30_days"},
+        "category": {"type": "category", "optional": true},
+        "limit": {"type": "int", "default": 5, "min": 1, "max": 10}
+      },
+      "returns": "rows of date, amount, category, description",
+      "replaces": []
+    },
+    "find_expenses": {
+      "does": "List expenses in a period, newest first, optionally by category or by text in the description or merchant.",
+      "args": {
+        "period": {"type": "period", "default": "last_30_days"},
+        "category": {"type": "category", "optional": true},
+        "text": {"type": "string", "optional": true, "max_len": 40},
+        "limit": {"type": "int", "default": 20, "min": 1, "max": 50}
+      },
+      "returns": "rows of date, amount, category, description; truncated flag",
+      "replaces": ["routes/expenses.py list_expenses (query part)"]
+    },
+    "monthly_trend": {
+      "does": "Total per calendar month for the last N months (current month included) and a trend label.",
+      "args": {
+        "months": {"type": "int", "default": 6, "min": 2, "max": 12},
+        "category": {"type": "category", "optional": true}
+      },
+      "returns": "rows of month, total; trend label (stable, moderate_increase, spike, drop, volatile, insufficient_data)",
+      "replaces": ["analytics/trends.py classify_trend"]
+    },
+    "average_spend": {
+      "does": "Average spent per day, week or month over a period (total divided by the number of days, weeks or months in it).",
+      "args": {
+        "period": {"type": "period", "default": "last_30_days"},
+        "per": {"type": "enum", "values": ["day", "week", "month"], "default": "day"},
+        "category": {"type": "category", "optional": true}
+      },
+      "returns": "average, total, units_in_period",
+      "replaces": ["analytics/trends.py rolling_averages (note: today it averages per EXPENSE, not per day)"]
+    },
+    "latest_plan": {
+      "does": "The most recent saved plan, optionally of one type, with its projected outcomes and explanation.",
+      "args": {
+        "plan_type": {"type": "enum", "values": ["budget", "invest", "goal", "simulate", "combined"], "optional": true}
+      },
+      "returns": "plan_type, created_at, status, projected_outcomes, explanation (capped)",
+      "replaces": ["routes/plans.py get_plan (query part)"]
+    },
+    "bill_status": {
+      "does": "Recent bill uploads and their status.",
+      "args": {
+        "status": {"type": "enum", "values": ["processing", "ready", "confirmed", "failed"], "optional": true},
+        "limit": {"type": "int", "default": 5, "min": 1, "max": 20}
+      },
+      "returns": "rows of uploaded_at, filename, status, error",
+      "replaces": ["routes/bills.py list (query part)"]
+    }
+  }
+}

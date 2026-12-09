@@ -1,0 +1,37 @@
+"""Suite registry. A suite is a module with `NAME` and `run(options) -> SuiteResult`.
+
+Suites are imported lazily, so `--suite router` never loads the LLM stack and a broken suite
+cannot stop another one from running.
+"""
+from __future__ import annotations
+
+import importlib
+from dataclasses import dataclass, field
+from typing import Any, Callable
+
+# suite name -> module path. Add a line here when a suite is added.
+SUITE_MODULES: dict[str, str] = {
+    "router": "evals.suites.router",
+}
+
+
+@dataclass
+class SuiteResult:
+    """What every suite returns; the runner, scorecard and thresholds only know this shape."""
+    name: str
+    n: int                                   # rows scored
+    metrics: dict[str, float]                # headline numbers, e.g. {"accuracy": 0.91}; gated by thresholds.yaml
+    failures: list[dict] = field(default_factory=list)   # one dict per wrong row (id, text, expected, got, ...)
+    details: dict[str, Any] = field(default_factory=dict)  # per-class table, confusion matrix, per-tag accuracy
+    meta: dict[str, Any] = field(default_factory=dict)     # dataset name, model, prompt version, ...
+
+
+def suite_names() -> list[str]:
+    return sorted(SUITE_MODULES)
+
+
+def load_suite(name: str) -> Callable[..., SuiteResult]:
+    """The run() function of a suite. Raises KeyError with the valid names if `name` is unknown."""
+    if name not in SUITE_MODULES:
+        raise KeyError(f"unknown suite '{name}'. Available: {', '.join(suite_names())}")
+    return importlib.import_module(SUITE_MODULES[name]).run

@@ -1,0 +1,21 @@
+# Minimum scores a suite must reach before `python -m evals.run --gate` (and CI) passes.
+#
+# Rules:
+#   - Set a number only AFTER the baseline run, and write one line saying why that number.
+#   - Gate on deterministic or replayed suites only. Live-LLM and judge scores are informational.
+#   - Raise a minimum when the system genuinely improves; never lower one to make a build green
+#     without recording the reason here.
+#
+# Shape:
+#   <suite>:
+#     <metric>: <minimum between 0 and 1>
+#
+
+# router: baseline measured 2026-12-09 on router.jsonl (118 rows): accuracy 85.6% (101/118), macro-F1 85.7%.
+# The 17 misses are known and expected (see plan.md V7 results): no keyword (8), substring matches such as
+# "investigate" -> invest (6), negation, a priority conflict, a typo. The router is rule-based by design, so
+# this is a REGRESSION gate, not a quality target: the floor sits just under today's score, so one more
+# wrong row (84.7%) fails the build. Raise it when a router fix lands (word boundaries, Hindi keywords).
+router:
+  accuracy: 0.855
+  macro_f1: 0.85

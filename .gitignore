@@ -44,3 +44,6 @@ plan.md
 # Local ops stack: secrets and per-machine settings
 ops/secrets/
 ops/.env
+
+# V7 eval results (regenerated on every run)
+backend/evals/results/
