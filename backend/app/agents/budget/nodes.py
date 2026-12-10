@@ -39,6 +39,7 @@ from app.agents.State import (
 )
 from app.simulation.optimizer import allocate_budget, ALLOCATION_TOLERANCE
 from app.llm.gateway import DEFAULT_MODEL, LLMConfigError, LLMError, chat as llm_chat
+from app.prompts import explanation as explanation_prompt
 
 logger = logging.getLogger(__name__)
 
@@ -435,41 +436,18 @@ async def budget_explain(state: VaultAIState) -> VaultAIState:
     assumptions = state.get("assumptions") or {}
     analytics   = state.get("v2_analytics") or {}
 
-    allocation  = outcomes.get("budget_allocation", {})
-    alloc_lines = "\n".join(
-        f"  {a['category']}: Rs.{a['allocated']:,.0f}"
-        + (f" (cut Rs.{a['cut_amount']:,.0f})" if a.get("cut_amount", 0) > 0 else "")
-        for a in allocation.get("allocations", [])
-    ) or "  No breakdown available."
-
-    system_prompt = (
-        "You are a financial planning assistant. Explain this budget plan in plain "
-        "English. STRICT RULES: (1) Use ONLY the numbers shown in the user message. "
-        "(2) Do not speculate, estimate, or add numbers not listed. "
-        "(3) Write exactly 3-5 sentences. (4) Address the user directly."
-    )
-    user_content = (
-        f"Budget plan:\n"
-        f"Monthly income: Rs.{assumptions.get('income_monthly', 0):,.0f}\n"
-        f"Monthly savings: Rs.{outcomes.get('monthly_savings', 0):,.2f} "
-        f"({outcomes.get('savings_rate', 0):.1f}% of income)\n"
-        f"Annual savings: Rs.{outcomes.get('annual_savings', 0):,.2f}\n"
-        f"Budget status: {allocation.get('status', 'unknown')}\n"
-        f"Savings target: Rs.{assumptions.get('savings_target_amt', 0):,.0f}/month\n"
-        f"Spending trend: {analytics.get('trend_type', 'unknown')}\n"
-        f"Category allocations:\n{alloc_lines}"
-    )
+    messages    = explanation_prompt.budget(outcomes, assumptions, analytics)
 
     msg = ""
     try:
         result = await llm_chat(
-            [{"role": "system", "content": system_prompt},
-             {"role": "user",   "content": user_content}],
+            messages,
             model=GROQ_MODEL,
             temperature=0.2,
             max_tokens=300,
             timeout_s=GROQ_TIMEOUT_S,
             node="budget_explain",
+            prompt_version=explanation_prompt.VERSION,
         )
         raw = result.text.strip()
         logger.info("budget_explain: LLM OK (%d chars)", len(raw))

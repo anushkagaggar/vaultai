@@ -61,6 +61,7 @@ from app.agents.State import (
 )
 from app.integrations.market_api import fetch_market_context, MarketContext
 from app.llm.gateway import DEFAULT_MODEL, LLMConfigError, LLMError, chat as llm_chat
+from app.prompts import explanation as explanation_prompt
 
 logger = logging.getLogger(__name__)
 
@@ -433,45 +434,18 @@ async def invest_explain(state: VaultAIState) -> VaultAIState:
     outcomes    = state.get("projected_outcomes") or {}
     assumptions = state.get("assumptions") or {}
 
-    profile  = outcomes.get("risk_profile", "moderate")
-    amount   = assumptions.get("investment_amount", 0)
-    horizon  = assumptions.get("horizon_months", 36)
-    rfr      = assumptions.get("risk_free_rate_pct", 6.5)
-
-    system_prompt = (
-        "You are a financial planning assistant. Explain this investment "
-        "allocation in plain English. STRICT RULES: "
-        "(1) Use ONLY the numbers provided. "
-        "(2) Do NOT mention historical returns, market predictions, or future prices. "
-        "(3) Do NOT say what returns the user will earn. "
-        "(4) Write exactly 3-5 sentences. "
-        "(5) Address the user directly."
-    )
-    user_content = (
-        f"Investment allocation:\n"
-        f"Total: Rs.{amount:,.0f}\n"
-        f"Risk profile: {profile}\n"
-        f"Horizon: {horizon} months\n"
-        f"Risk-free rate: {rfr:.1f}%\n\n"
-        f"Allocation:\n"
-        f"  Equity: {outcomes.get('equity_pct', 0):.0f}%"
-        f" (Rs.{outcomes.get('equity_amount', 0):,.0f})\n"
-        f"  Debt:   {outcomes.get('debt_pct', 0):.0f}%"
-        f" (Rs.{outcomes.get('debt_amount', 0):,.0f})\n"
-        f"  Liquid: {outcomes.get('liquid_pct', 0):.0f}%"
-        f" (Rs.{outcomes.get('liquid_amount', 0):,.0f})\n"
-    )
+    messages    = explanation_prompt.invest(outcomes, assumptions)
 
     msg = ""
     try:
         result = await llm_chat(
-            [{"role": "system", "content": system_prompt},
-             {"role": "user",   "content": user_content}],
+            messages,
             model=GROQ_MODEL,
             temperature=0.2,
             max_tokens=300,
             timeout_s=GROQ_TIMEOUT_S,
             node="invest_explain",
+            prompt_version=explanation_prompt.VERSION,
         )
         raw = result.text.strip()
         logger.info("invest_explain: LLM OK (%d chars)", len(raw))

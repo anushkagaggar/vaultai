@@ -33,6 +33,19 @@ real bills (your V5 photos and PDFs) must never go into this file. They get thei
 - Dates are day-first (India): 03/04/2026 is 3 April 2026. Today is 2026-12-09.
 - A test checks that every expected total and item amount is actually printed on the bill.
 
+## explanation.jsonl (suite: explanation)
+Synthetic plans, **generated** by `python -m evals.make_explanation_dataset`, which runs the real deterministic nodes
+(`budget_optimize`, `goal_simulate`, `invest_allocate`) on the requests listed in that script and saves their
+`projected_outcomes` and `assumptions`. Do not edit rows by hand: change the script and run it again (which also means
+re-recording the suite). Outcome tags (`feasible`, `infeasible`, `stretch`, `cuts`) come from the computed result.
+Nothing is labelled: the plan's own numbers are the reference every number in the explanation is checked against.
+
+## What is committed and what is not
+- `datasets/` and `../recorded/` are committed: tests read the datasets, and CI replays the recordings with no API key.
+  Everything in them is synthetic.
+- Real data (your bills, chats) goes in `backend/evals/private/`, which git ignores, and is never recorded into
+  `recorded/`.
+
 ## data_questions.jsonl + data_tools.json (planned "Ask your data" tools)
 
 `data_tools.json` is the **catalogue** of planned read-only tools for `backend/app/tools/`. It lists their arguments,

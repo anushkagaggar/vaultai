@@ -47,3 +47,7 @@ ops/.env
 
 # V7 eval results (regenerated on every run)
 backend/evals/results/
+
+# V7 evals on PRIVATE data (real bills, real chats): datasets and their recordings stay on this machine.
+# Synthetic datasets (evals/datasets/) and their recordings (evals/recorded/) ARE committed: CI replays them.
+backend/evals/private/

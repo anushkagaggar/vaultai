@@ -50,3 +50,21 @@ bill_extract:
   item_recall: 0.98
   item_precision: 0.98
   json_first_try: 0.96
+
+# explanation: 32 synthetic plans (10 budget, 10 goal, 12 invest) made by the real deterministic nodes, gated in
+# --replay mode. Raw = what the LLM wrote; shown = after the *_filter node, i.e. what the user reads.
+#   v1 prompt, 2026-12-10: every metric 100% (32/32): no invented numbers, no redactions, 3-5 sentences,
+#   no return claims in any invest explanation.  <- gated
+#   (The first scorecard showed 93.8%: the sentence counter skipped a full stop right after a digit. Fixed.)
+# Two floors are 1.0 on purpose: faithful_shown (the numeric guard is code, it must catch every invented number)
+# and invest_no_claims_shown (the guardrail: no user is ever shown a return promise). The others sit about one
+# row under the baseline.
+explanation:
+  row_accuracy: 0.96
+  faithful_raw: 0.96
+  number_support_raw: 0.98
+  clean_shown: 0.96
+  faithful_shown: 1.0
+  length_ok: 0.9
+  invest_no_claims_raw: 0.9
+  invest_no_claims_shown: 1.0

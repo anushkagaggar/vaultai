@@ -96,6 +96,7 @@ from app.simulation.forecast import (
     multi_goal_tradeoff,
 )
 from app.llm.gateway import DEFAULT_MODEL, LLMConfigError, LLMError, chat as llm_chat
+from app.prompts import explanation as explanation_prompt
 
 logger = logging.getLogger(__name__)
 
@@ -611,52 +612,18 @@ async def goal_explain(state: VaultAIState) -> VaultAIState:
     outcomes    = state.get("projected_outcomes") or {}
     assumptions = state.get("assumptions") or {}
 
-    label     = outcomes.get("feasibility_label", "UNKNOWN")
-    target    = assumptions.get("target_amount", 0)
-    horizon   = assumptions.get("horizon_months", 0)
-    goal_type = assumptions.get("goal_type", "goal")
-    monthly   = assumptions.get("monthly_savings", 0)
-    current   = assumptions.get("current_savings", 0)
-    gap       = outcomes.get("gap_amount", 0)
-    surplus   = outcomes.get("surplus", 0)
-    contrib   = outcomes.get("contribution_required", 0)
-    months_to = outcomes.get("months_to_goal")
-
-    system_prompt = (
-        "You are a financial planning assistant. Explain this goal feasibility "
-        "result in plain English. STRICT RULES: "
-        "(1) Use ONLY the numbers shown in the user message. "
-        "(2) Do NOT predict market returns or add numbers not listed. "
-        "(3) Write exactly 3-5 sentences. "
-        "(4) Address the user directly. "
-        "(5) Be direct about whether the goal is achievable."
-    )
-    months_to_str = f"{months_to} months" if months_to else "not within the horizon"
-    user_content = (
-        f"Goal feasibility result:\n"
-        f"Goal type: {goal_type}\n"
-        f"Target amount: Rs.{target:,.0f}\n"
-        f"Horizon: {horizon} months\n"
-        f"Current savings: Rs.{current:,.0f}\n"
-        f"Monthly savings: Rs.{monthly:,.0f}/month\n"
-        f"Result: {label}\n"
-        f"Projected balance at end: Rs.{outcomes.get('projected_balance', 0):,.0f}\n"
-        f"Gap (if any): Rs.{gap:,.0f}\n"
-        f"Surplus (if any): Rs.{surplus:,.0f}\n"
-        f"Months to reach goal: {months_to_str}\n"
-        f"Monthly contribution required to reach goal: Rs.{contrib:,.0f}\n"
-    )
+    messages    = explanation_prompt.goal(outcomes, assumptions)
 
     msg = ""
     try:
         result = await llm_chat(
-            [{"role": "system", "content": system_prompt},
-             {"role": "user",   "content": user_content}],
+            messages,
             model=GROQ_MODEL,
             temperature=0.2,
             max_tokens=300,
             timeout_s=GROQ_TIMEOUT_S,
             node="goal_explain",
+            prompt_version=explanation_prompt.VERSION,
         )
         raw = result.text.strip()
         logger.info("goal_explain: LLM OK (%d chars)", len(raw))
