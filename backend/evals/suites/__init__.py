@@ -18,7 +18,11 @@ SUITE_MODULES: dict[str, str] = {
     "rag_groundedness": "evals.suites.rag_groundedness",
     "category_keyword": "evals.suites.category_keyword",   # V8 rung 1
     "category_llm": "evals.suites.category_llm",           # V8 rung 2
+    "category_embed_lr": "evals.suites.category_embed_lr", # V8 rung 3 (needs a trained, git-ignored model)
 }
+
+# Run only when named: left out of `--suite all` (and so out of CI) because they need files or packages CI lacks.
+BY_NAME_ONLY: set[str] = {"category_embed_lr"}
 
 
 @dataclass
@@ -34,6 +38,11 @@ class SuiteResult:
 
 def suite_names() -> list[str]:
     return sorted(SUITE_MODULES)
+
+
+def all_suite_names() -> list[str]:
+    """What `--suite all` runs: every suite except BY_NAME_ONLY."""
+    return [name for name in suite_names() if name not in BY_NAME_ONLY]
 
 
 def load_suite(name: str) -> Callable[..., SuiteResult]:

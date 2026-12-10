@@ -1,0 +1,52 @@
+# V8 category classifier: training
+
+Goal: given an expense description ("Zomato dinner", "doodh wala", "बिजली बिल") pick one of the 7 categories in
+`app/core/categories.py`. The V8 ladder tries the simplest method first and moves up only if needed:
+
+| Rung | Method | Code | Scored by |
+|---|---|---|---|
+| 1 | keyword map | `app/ml/category_rules.py` | `python -m evals.run --suite category_keyword` |
+| 2 | few-shot LLM | `app/ml/category_llm.py` | `python -m evals.run --suite category_llm --replay` |
+| 3 | frozen MiniLM embeddings + logistic regression | `app/ml/category_embed_lr.py`, `baseline_embed_lr.py` here | `python -m evals.run --suite category_embed_lr` |
+| 4 | fine-tuned MiniLM | later | later |
+
+Promotion rule: a local rung (3 or 4) replaces rung 2 if macro-F1 >= 0.92 and within 3 points of rung 2.
+
+## The three data sets
+
+- **Test**: `evals/datasets/category.jsonl`, 211 rows. Every rung is scored on it. Never trained on, never used to
+  choose a setting. `prepare_data.py` drops any training row equal to a test row (case, punctuation and word order
+  ignored).
+- **Train**: what the model learns from.
+- **Validation**: 10% of the training data held back to choose settings (here: `C`). Picking `C` on the test set
+  would make the test score look better than the model really is.
+
+## Steps (run from `backend/`)
+
+1. `pip install -r requirements-train.txt`
+2. `python -m training.category.generate_synthetic --dry-run` to read the prompt; then without `--dry-run`
+   (about 15 minutes, needs `GROQ_API_KEY`). Writes `data/synthetic.csv`.
+3. **Review** `data/synthetic.csv` in a spreadsheet: correct wrong labels, set `keep` to `n` for rows nobody would
+   type. Wrong labels in training data teach the model wrong answers; this is the most valuable 30 minutes of V8.
+4. Optional, your own data: `python -m training.category.prepare_data --export --email <your login email>` writes
+   `data/private/export.csv` (git-ignored, long numbers and emails removed).
+5. `python -m training.category.prepare_data`: merge, clean, de-duplicate, split. Prints rows per category.
+6. `python -m training.category.baseline_embed_lr`: trains rung 3 and prints its test scorecard.
+
+## Reading the rung 3 output
+
+- **The C table**: train macro-F1 far above validation macro-F1 means the model memorises (overfits). The chosen C
+  is the best validation score.
+- **Per class / confusion matrix**: rows are the true category, columns what the model said. Large numbers off the
+  diagonal show which categories get mixed up (expect Shopping vs Other, Health vs Other).
+- **Accuracy by tag**: `hinglish` and `devanagari` are where an English-trained encoder is weakest.
+- **low_confidence_rate** (suite only): rows whose best probability is under 0.5, the ones a later confidence
+  threshold would hand to the fallback.
+
+## Files
+
+| Path | Committed | What |
+|---|---|---|
+| `data/synthetic.csv` | yes | reviewed synthetic rows |
+| `data/private/` | no | your export, `train.csv`, `val.csv` |
+| `artifacts/embed_lr/` | no | `model.joblib`, `labels.json`, `metrics.json` |

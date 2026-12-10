@@ -1,0 +1,4 @@
+# V8 training only (training/category/). Not installed in the Docker image or on the Space.
+#   pip install -r requirements-train.txt     (on top of requirements-dev.txt)
+# torch and sentence-transformers already come from requirements.txt.
+scikit-learn>=1.5        # rung 3: logistic regression, f1_score; brings joblib (saving the model)

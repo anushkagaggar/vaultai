@@ -29,6 +29,19 @@ from evals.suites import SuiteResult
 
 DATASET = "category"
 
+# The label guide above as data: training/category/generate_synthetic.py writes training rows from it, so the training
+# labels and the test labels follow the same rules. Change both together.
+LABEL_GUIDE: dict[str, str] = {
+    "Food": "groceries, milk, restaurants, cafes, snacks, tiffin/mess, food delivery",
+    "Transport": "cabs, autos, fuel, trains, buses, metro, flights, parking, tolls, FASTag, vehicle service/wash",
+    "Shopping": "clothes, shoes, accessories, electronics, home/kitchen items, cosmetics, gifts that are things",
+    "Utilities": "electricity, water, cooking gas/LPG, internet, mobile/landline, DTH/cable",
+    "Health": "doctor, hospital, medicines, tests/scans, dental/eye, therapy, gym/fitness, health insurance, supplements",
+    "Entertainment": "movies, streaming, concerts, shows, games, parks, sports tickets, e-book/music subscriptions",
+    "Other": "rent, fees/education, donations, salon, house help, laundry, life insurance, loans, bank, tax, pets, "
+             "cash, money given as a gift, society maintenance",
+}
+
 
 def load_rows() -> list[dict]:
     return load_jsonl(DATASET, required=("id", "text", "expected"), allowed_labels={"expected": set(CATEGORIES)})
