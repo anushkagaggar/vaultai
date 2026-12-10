@@ -27,6 +27,7 @@ from datetime import date
 
 from app.core.categories import CATEGORIES
 from app.llm.gateway import DEFAULT_MODEL
+from app.prompts import expense_parse as prompt
 from app.services.expense_parser import parse_expenses
 
 from evals import metrics
@@ -127,6 +128,7 @@ def run(options=None) -> SuiteResult:
     meta = {
         "dataset": f"{DATASET}.jsonl",
         "model": os.getenv("EXPENSE_PARSE_MODEL") or DEFAULT_MODEL,
+        "prompt_version": prompt.VERSION,
         "llm_mode": mode,
         "today": TODAY.isoformat(),
         "seconds": round(time.perf_counter() - started, 1),

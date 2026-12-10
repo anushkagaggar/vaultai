@@ -465,6 +465,7 @@ async def chat(
     timeout_s: float = DEFAULT_TIMEOUT_S,
     max_retries: int = DEFAULT_MAX_RETRIES,
     node: str = "unknown",
+    prompt_version: Optional[str] = None,
     client: Optional[httpx.AsyncClient] = None,
 ) -> LLMResult:
     """
@@ -481,6 +482,8 @@ async def chat(
         timeout_s:   Per-attempt timeout. Timeouts are not retried.
         max_retries: Extra attempts for 429 / 5xx / connection errors.
         node:        Short label for logs and metrics, e.g. "budget_explain".
+        prompt_version: Version of the prompt used (app/prompts/*.VERSION). Not sent to the
+                     provider; recorded on the observer record and the Langfuse trace.
         client:      Optional httpx client (tests inject a MockTransport one).
 
     Raises:
@@ -499,6 +502,7 @@ async def chat(
         "max_tokens": max_tokens,
         "json_mode": json_mode,
         "reasoning_effort": _effective_effort(model, reasoning_effort),
+        "prompt_version": prompt_version,
     }
 
     try:
