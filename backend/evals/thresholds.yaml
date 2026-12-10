@@ -11,14 +11,13 @@
 #     <metric>: <minimum between 0 and 1>
 #
 
-# router: baseline measured 2026-12-09 on router.jsonl (118 rows): accuracy 85.6% (101/118), macro-F1 85.7%.
-# The 17 misses are known and expected (see plan.md V7 results): no keyword (8), substring matches such as
-# "investigate" -> invest (6), negation, a priority conflict, a typo. The router is rule-based by design, so
-# this is a REGRESSION gate, not a quality target: the floor sits just under today's score, so one more
-# wrong row (84.7%) fails the build. Raise it when a router fix lands (word boundaries, Hindi keywords).
+# router: baseline 2026-12-09 was 85.6% (101/118). After the V7 router fix (2026-12-10: whole-word keywords,
+# negation, Hindi/Hinglish keywords, salary as a weak hint, one-edit typo match) it is 100% (118/118), macro-F1
+# 100%. The router is rule-based, so this is a REGRESSION gate: the floor allows one wrong row (117/118 = 99.2%)
+# and fails on two.
 router:
-  accuracy: 0.855
-  macro_f1: 0.85
+  accuracy: 0.99
+  macro_f1: 0.98
 
 # expense_parse: gated in --replay mode, where the score is identical every run. Floors sit about one row/item
 # under the baseline, so a deliberate re-record (live replies vary a little) does not fail by chance, while a

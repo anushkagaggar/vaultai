@@ -24,7 +24,7 @@ from evals.suites import SuiteResult
 NAME = "router"
 DATASET = "router"
 LABELS = [p.value for p in PlanType]            # budget, invest, goal, simulate, combined, unknown
-SOURCES = {"keyword_match", "request_params", "fallback"}
+SOURCES = {"keyword_match", "fuzzy_match", "request_params", "fallback"}
 
 
 def run(options=None) -> SuiteResult:

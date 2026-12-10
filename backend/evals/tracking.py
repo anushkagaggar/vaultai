@@ -95,7 +95,9 @@ def run_metrics(result: SuiteResult) -> dict:
 
 
 def run_name(result: SuiteResult) -> str:
-    version = result.meta.get("prompt_version") or ("deterministic" if result.meta.get("deterministic") else "run")
+    if result.meta.get("deterministic"):
+        return f"{result.name} · deterministic"
+    version = result.meta.get("prompt_version") or "run"
     return f"{version} · {result.meta.get('llm_mode', 'n/a')}"
 
 

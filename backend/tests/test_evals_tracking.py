@@ -74,7 +74,7 @@ def test_log_suite_logs_params_metrics_tags_and_artifacts():
 def test_gate_tag_and_run_name_for_a_deterministic_suite():
     assert [tracking.gate_tag(p) for p in (None, [], ["x"])] == ["not_checked", "pass", "fail"]
     router = SuiteResult(name="router", n=1, metrics={}, meta={"dataset": "router.jsonl", "deterministic": True})
-    assert tracking.run_name(router) == "deterministic · n/a"
+    assert tracking.run_name(router) == "router · deterministic"
 
 
 def test_runner_logs_each_suite_when_asked(monkeypatch, capsys):

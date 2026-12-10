@@ -43,6 +43,23 @@ def run(conn, fn):
         fn()
 
 
+def table_of(diff) -> str | None:
+    """The table a compare_metadata difference is about. Matching on text would also catch category_feedback."""
+    first = diff[0] if isinstance(diff, list) else diff      # modify_* differences come wrapped in a list
+    for part in first[1:]:
+        if isinstance(part, sa.Table):
+            return part.name
+        if isinstance(part, (sa.Column, sa.Index)) and part.table is not None:
+            return part.table.name
+        if isinstance(part, sa.Constraint) and part.table is not None:
+            return part.table.name
+        if isinstance(part, str) and first[0].startswith("modify_"):
+            return first[2]                                  # ("modify_type", schema, table, column, ...)
+        if isinstance(part, str) and first[0] in ("add_column", "remove_column"):
+            return first[2]                                  # ("add_column", schema, table, Column)
+    return None
+
+
 def columns(conn, table):
     return {c["name"] for c in sa.inspect(conn).get_columns(table)}
 
@@ -57,7 +74,7 @@ def test_upgrade_matches_the_model_and_adds_the_trace_ids(connection):
     run(connection, load(MIGRATION).upgrade)
 
     context = MigrationContext.configure(connection, opts={"compare_type": True})
-    differences = [d for d in compare_metadata(context, Base.metadata) if "feedback" in str(d)]
+    differences = [d for d in compare_metadata(context, Base.metadata) if table_of(d) == "feedback"]
     assert differences == [], f"models and migration disagree: {differences}"
     assert "trace_id" in columns(connection, "plans") and "trace_id" in columns(connection, "insight_executions")
 

@@ -212,3 +212,45 @@ class TestClassificationResultFields:
     def test_confidence_low_for_unknown(self):
         r = classify_intent("xyzzy plugh", {})
         assert r.confidence == "low"
+
+# ---------------------------------------------------------------------------
+# V7 router fixes (found by evals/datasets/router.jsonl): whole words, negation,
+# Hindi/Hinglish, salary as a weak hint, typos
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("text, expected", [
+    # whole words only, with simple endings
+    ("I love sipping coffee", "unknown"),
+    ("Investigate my spending pattern", "budget"),
+    ("The fda approved it", "unknown"),
+    ("Thanks, that's everything", "unknown"),
+    ("I'm investing 10k every month, is that ok?", "invest"),
+    ("My goals for next year: buy a bike", "goal"),
+    ("Can you look at everything and give me one plan?", "combined"),
+    # negation skips a keyword; uncertainty does not
+    ("Don't give me a full plan, just a budget", "budget"),
+    ("I don't want to invest, just track my expenses", "budget"),
+    ("I have no idea how to budget", "budget"),
+    ("I'm not sure where to invest", "invest"),
+    # salary/income lose to a stronger intent
+    ("My salary is 60k, how should I allocate it across mutual funds?", "invest"),
+    ("My income went up, where should I put the extra?", "invest"),
+    ("I earn 80k a month, help me manage my salary", "budget"),
+    # Hindi / Hinglish
+    ("Paisa kahan lagaun?", "invest"),
+    ("Is mahine kharcha kam karna hai", "budget"),
+    ("Ghar kharidna hai 5 saal mein", "goal"),
+    ("Agar main 2000 kam kharch karun to kya hoga?", "simulate"),
+    ("मुझे कार खरीदनी है", "goal"),
+    ("मेरे खर्च बहुत ज्यादा हैं", "budget"),
+    # typos
+    ("Help me with my bugdet please", "budget"),
+    ("Show me my portfollio", "invest"),
+])
+def test_v7_router_fixes(text, expected):
+    assert classify_intent(text, {}).plan_type.value == expected
+
+
+def test_typo_match_is_reported_as_fuzzy_with_medium_confidence():
+    r = classify_intent("Help me with my bugdet please", {})
+    assert (r.source, r.matched_keyword, r.confidence) == ("fuzzy_match", "bugdet", "medium")
