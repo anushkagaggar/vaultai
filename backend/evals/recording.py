@@ -3,6 +3,10 @@
     live    calls Groq as usual (scores can move between runs: the provider is not perfectly deterministic)
     record  calls Groq and saves each reply in evals/recorded/<suite>.jsonl (a "cassette")
     replay  answers every call from the cassette: no network, no API key, identical score every run
+    update  (--record-missing) answers from the cassette where it can and calls Groq only for requests it has
+            never seen, then saves exactly the replies this run used. Use it when only PART of a suite's calls
+            changed (e.g. a new judge prompt): the unchanged calls keep their old replies, so the comparison is
+            fair, and replies nothing asks for any more are dropped.
 
 How it works: app.llm.gateway.use_transport() swaps the HTTP layer under every chat() call, so no
 call site changes. A reply is looked up by a hash of the exact request body (model, messages with the
@@ -24,7 +28,7 @@ import httpx
 from app.llm.gateway import use_transport
 
 RECORDED_DIR = Path(__file__).resolve().parent / "recorded"
-MODES = ("live", "record", "replay")
+MODES = ("live", "record", "replay", "update")
 
 # The real network, as a factory so tests can swap it for a MockTransport.
 _network_transport = httpx.AsyncHTTPTransport
@@ -94,9 +98,11 @@ class RecordTransport(httpx.AsyncBaseTransport):
 
     needs_api_key = True
 
-    def __init__(self, cassette: Cassette, inner: Optional[httpx.AsyncBaseTransport] = None):
+    def __init__(self, cassette: Cassette, inner: Optional[httpx.AsyncBaseTransport] = None,
+                 previous: Optional[Cassette] = None):
         self.cassette = cassette
         self.inner = inner                  # tests pass a MockTransport; None = the real network
+        self.previous = previous            # update mode: replies to reuse instead of calling the API
 
     async def _send(self, request: httpx.Request) -> tuple[httpx.Response, bytes]:
         if self.inner is not None:
@@ -110,6 +116,13 @@ class RecordTransport(httpx.AsyncBaseTransport):
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         payload = _payload(request)
+        if self.previous is not None:
+            key = request_key(request.url.path, payload)
+            entry = self.previous.entries.get(key)
+            if entry is not None:
+                self.cassette.entries[key] = entry
+                self.cassette.hits += 1
+                return _replayed(entry, request)
         response, body = await self._send(request)
         if 200 <= response.status_code < 300:
             key = request_key(request.url.path, payload)
@@ -150,18 +163,22 @@ class ReplayTransport(httpx.AsyncBaseTransport):
                 f"since {self.cassette.path.name} was recorded: run the suite with --record"
             )
         self.cassette.hits += 1
-        if "sse" in entry:
-            return httpx.Response(200, headers={"content-type": "text/event-stream"},
-                                  content=entry["sse"].encode("utf-8"), request=request)
-        return httpx.Response(200, json=entry["response"], request=request)
+        return _replayed(entry, request)
+
+
+def _replayed(entry: dict, request: httpx.Request) -> httpx.Response:
+    if "sse" in entry:
+        return httpx.Response(200, headers={"content-type": "text/event-stream"},
+                              content=entry["sse"].encode("utf-8"), request=request)
+    return httpx.Response(200, json=entry["response"], request=request)
 
 
 @contextmanager
 def llm_calls(mode: str, suite: str, directory: Optional[Path] = None) -> Iterator[Optional[Cassette]]:
     """Run the block's LLM calls live, recording, or from recordings. Yields the cassette (None when live).
 
-    In record mode the cassette starts empty and is written only if the block finishes, so it always
-    holds exactly the replies of one complete run.
+    In record and update mode the cassette starts empty and is written only if the block finishes, so it
+    always holds exactly the replies of one complete run.
     """
     if mode not in MODES:
         raise ValueError(f"mode must be one of {MODES}")
@@ -169,13 +186,14 @@ def llm_calls(mode: str, suite: str, directory: Optional[Path] = None) -> Iterat
         yield None
         return
     path = (directory or RECORDED_DIR) / f"{suite}.jsonl"
-    if mode == "record":
+    if mode in ("record", "update"):
         cassette = Cassette(path)
-        transport: httpx.AsyncBaseTransport = RecordTransport(cassette)
+        previous = Cassette.load(path) if mode == "update" and path.exists() else None
+        transport: httpx.AsyncBaseTransport = RecordTransport(cassette, previous=previous)
     else:
         cassette = Cassette.load(path)
         transport = ReplayTransport(cassette)
     with use_transport(transport):
         yield cassette
-    if mode == "record":
+    if mode in ("record", "update"):
         cassette.save()

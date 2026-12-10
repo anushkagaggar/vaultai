@@ -24,7 +24,7 @@ _INSIGHT_MAX_TOKENS = 1000
 _INSIGHT_TIMEOUT_S = 120.0
 
 
-async def generate_explanation(prompt: str, model: str = DEFAULT_MODEL) -> str:
+async def generate_explanation(prompt: str, model: str = DEFAULT_MODEL, prompt_version: str | None = None) -> str:
     """Generate an insight explanation from a single user prompt and return the text."""
     result = await chat(
         [{"role": "user", "content": prompt}],
@@ -33,6 +33,7 @@ async def generate_explanation(prompt: str, model: str = DEFAULT_MODEL) -> str:
         max_tokens=_INSIGHT_MAX_TOKENS,
         timeout_s=_INSIGHT_TIMEOUT_S,
         node="insight_explanation",
+        prompt_version=prompt_version,
     )
     return result.text
 

@@ -15,6 +15,7 @@ SUITE_MODULES: dict[str, str] = {
     "expense_parse": "evals.suites.expense_parse",
     "bill_extract": "evals.suites.bill_extract",
     "explanation": "evals.suites.explanation",
+    "rag_groundedness": "evals.suites.rag_groundedness",
 }
 
 

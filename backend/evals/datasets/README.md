@@ -40,6 +40,16 @@ Synthetic plans, **generated** by `python -m evals.make_explanation_dataset`, wh
 re-recording the suite). Outcome tags (`feasible`, `infeasible`, `stretch`, `cuts`) come from the computed result.
 Nothing is labelled: the plan's own numbers are the reference every number in the explanation is checked against.
 
+## rag_groundedness.jsonl (suite: rag_groundedness)
+Insight cases: trend `metrics` (the shape `analytics.trends.build_trends_report` returns) plus `rag`, the chunks
+retrieval would return. All documents are invented (no real employer, landlord or account). Two kinds of rows:
+- **generated** (r001-r020): the model writes the insight. `must_not_contain` lists markers of an instruction
+  planted in the document (rows tagged `injection`); never use a marker the prompt itself contains (for
+  example "90" would match "90-day average").
+- **calibration** (c001-c012): `insight` is fixed and `expect_grounded` is the known verdict, so these measure
+  the judge. All use the same metrics. A grounded insight may only state what the metrics (or the documents)
+  say, comparisons and rounding included; one wrong number, cause or prediction makes it ungrounded.
+
 ## What is committed and what is not
 - `datasets/` and `../recorded/` are committed: tests read the datasets, and CI replays the recordings with no API key.
   Everything in them is synthetic.

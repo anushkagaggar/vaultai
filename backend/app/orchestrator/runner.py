@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta
 import logging
+import re
 
 from app.models.execution import InsightExecution
 from app.orchestrator.state import State
@@ -16,6 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from app.analytics.trends import build_trends_report
 from app.rag.retriever import retrieve_context
 from app.llm.client import generate_explanation
+from app.prompts import insight as insight_prompt
 from app.validation.diagnostic import build_validation_report
 from app.validation.decision import decide, explain_decision, ExecutionDecision
 from app.insights.artifact_service import create_artifact_from_execution
@@ -28,12 +30,13 @@ from app.orchestrator.hashing import (
 logger = logging.getLogger(__name__)
 
 MAX_EXECUTION_TIME_SECONDS = 120
+_SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+(?=[A-Z\"'])")
 
 
 class InsightRunner:
 
     PIPELINE_VERSION = "3.0"
-    PROMPT_VERSION = "1.1"
+    PROMPT_VERSION = insight_prompt.VERSION   # part of the reuse hash: a new version regenerates insights
 
     # =====================================================
     # HELPER METHODS
@@ -70,52 +73,9 @@ class InsightRunner:
         await db.refresh(execution)
 
 
-    def _format_categories(self, categories: list) -> str:
-        """Format categories for prompt clarity."""
-        return "\n".join([
-            f"- {cat['category']}: {cat['total']}"
-            for cat in categories
-        ])
-    
-
     def _build_prompt(self, metrics: dict, rag: list) -> str:
-        """
-        Build a constrained prompt that minimizes hallucination.
-        Emphasizes aggregate metrics over individual transactions.
-        """
-        
-        # Limit RAG to prevent confusion with individual transactions
-        rag_text = "\n\n".join(rag[:1])[:500] if rag else "No additional context"
-        
-        return f"""You are generating a financial insight.
-
-STRICT RULES:
-- Write EXACTLY 2-3 sentences
-- Use ONLY numbers from the "Approved Data" section below
-- DO NOT add analysis beyond what the numbers show
-- DO NOT mention user IDs, document entries, or data not listed
-- DO NOT invent transaction amounts
-- Stop after completing your explanation
-
-Approved Data:
-
-Rolling averages:
-- 30-day: {metrics['rolling']['30_day_avg']}
-- 60-day: {metrics['rolling']['60_day_avg']}
-- 90-day: {metrics['rolling']['90_day_avg']}
-
-Monthly comparison:
-- Current month: {metrics['monthly']['current_month']}
-- Previous month: {metrics['monthly']['previous_month']}
-- Change: {metrics['monthly']['percent_change']}%
-
-Category totals:
-{self._format_categories(metrics['categories'])}
-
-Supporting context (for reference only, do not use specific amounts):
-{rag_text}
-
-Write 2-3 sentences explaining the spending trend using ONLY the aggregate numbers above."""
+        """The prompt lives in app/prompts/insight.py (versioned, measured by the rag_groundedness eval)."""
+        return insight_prompt.build(metrics, rag)
 
 
     def _clean_llm_output(self, raw_output: str) -> str:
@@ -127,11 +87,12 @@ Write 2-3 sentences explaining the spending trend using ONLY the aggregate numbe
         if "-----" in raw_output or "---" in raw_output:
             raw_output = raw_output.split("-----")[0].split("---")[0].strip()
         
-        # Limit to 3 sentences
-        sentences = raw_output.split('. ')
+        # Limit to 3 sentences. A sentence ends at . ! or ? followed by space and a capital letter, so
+        # "Rs. 710.5" and "6.5%" are not sentence ends (splitting on ". " cut insights mid-sentence).
+        sentences = _SENTENCE_BREAK.split(raw_output.strip())
         if len(sentences) > 3:
-            return '. '.join(sentences[:3]) + '.'
-        
+            return " ".join(sentences[:3])
+
         return raw_output
 
 
@@ -285,7 +246,7 @@ Write 2-3 sentences explaining the spending trend using ONLY the aggregate numbe
             execution.prompt_snapshot = prompt
 
             # ---------------- LLM ----------------
-            llm_raw = await generate_explanation(prompt)
+            llm_raw = await generate_explanation(prompt, prompt_version=self.PROMPT_VERSION)
             llm_output = self._clean_llm_output(llm_raw)
             execution.llm_output = llm_output
 

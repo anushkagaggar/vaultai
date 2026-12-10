@@ -8,6 +8,7 @@
 LLM suites (expense_parse, ...) call the model live by default:
     python -m evals.run --suite expense_parse --record   # call the model and save replies (evals/recorded/)
     python -m evals.run --suite expense_parse --replay   # answer from the saved replies: no network, no key
+    python -m evals.run --suite rag_groundedness --record-missing   # reuse saved replies, record only new requests
 Deterministic suites (router) ignore these flags.
 
 Prints a markdown scorecard and writes evals/results/results.json (git-ignored).
@@ -30,8 +31,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--record", action="store_true", help="LLM suites: call the model and save its replies")
     mode.add_argument("--replay", action="store_true", help="LLM suites: answer from saved replies (no network)")
+    mode.add_argument("--record-missing", action="store_true",
+                      help="LLM suites: reuse saved replies, call the model only for new requests, save the result")
     args = parser.parse_args(argv)
-    args.llm_mode = "record" if args.record else "replay" if args.replay else "live"
+    args.llm_mode = ("record" if args.record else "replay" if args.replay
+                     else "update" if args.record_missing else "live")
 
     names = suite_names() if args.suite == "all" else [args.suite]
     try:
