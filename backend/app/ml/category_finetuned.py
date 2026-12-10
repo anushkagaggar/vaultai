@@ -1,7 +1,11 @@
 """V8 rung 4: the fine-tuned encoder + classification head (training/category/train_finetune.py).
 
 The model folder holds the transformers model, its tokenizer and vaultai.json (labels, threshold, training config and
-history). Default folder training/category/artifacts/finetuned/ (git-ignored); override with CATEGORY_FINETUNED_PATH.
+history). Where it comes from, first match wins:
+  CATEGORY_FINETUNED_PATH   a local folder
+  CATEGORY_MODEL_REPO       a (private) Hugging Face model repo, e.g. you/vaultai-category; downloaded once into the
+                            HF cache with HF_TOKEN (read access). CATEGORY_MODEL_REVISION pins a commit or tag.
+  default                   training/category/artifacts/finetuned/ (git-ignored)
 Same shape as the other rungs: predict(texts) -> [(category, probability)], plus .bundle, .version, .encoder, which
 evals/suites/category_hybrid.py reads. Not wired into the app yet.
 """
@@ -23,7 +27,15 @@ class ModelNotTrained(RuntimeError):
 
 
 def model_dir() -> Path:
-    return Path(os.getenv("CATEGORY_FINETUNED_PATH") or DEFAULT_DIR)
+    local = os.getenv("CATEGORY_FINETUNED_PATH", "").strip()
+    if local:
+        return Path(local)
+    repo = os.getenv("CATEGORY_MODEL_REPO", "").strip()
+    if repo:
+        from huggingface_hub import snapshot_download
+        return Path(snapshot_download(repo_id=repo, token=os.getenv("HF_TOKEN", "").strip() or None,
+                                      revision=os.getenv("CATEGORY_MODEL_REVISION", "").strip() or None))
+    return DEFAULT_DIR
 
 
 class FinetunedClassifier:
