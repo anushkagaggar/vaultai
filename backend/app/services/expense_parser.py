@@ -7,18 +7,24 @@ positive number, the category one of core/categories.py, and relative dates ("ye
 ago") are turned into calendar dates here, not by the model, so they cannot be off by a day because
 the model guessed today's date. Nothing is saved: the chat shows a confirm card first.
 
+Category (V8): the parse model's own choice wins, since it read the whole sentence. Only when it gives none of
+the 7 does app/ml/category_model.py suggest one from the description (no extra model call in the usual case).
+A draft with neither is "Other" with needs_review set.
+
 The prompt itself lives in app/prompts/expense_parse.py (versioned; the eval suite measures it).
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 from datetime import date, timedelta
 from typing import Any, Optional
 
-from app.core.categories import normalize_category
+from app.core.categories import DEFAULT_CATEGORY, is_known_category, normalize_category
 from app.llm.gateway import DEFAULT_MODEL, LLMError, chat
 from app.llm.json_utils import loads_lenient
+from app.ml import category_model
 from app.prompts import expense_parse as prompt
 from app.schemas.bill import to_number
 from app.schemas.expense import ExpenseDraft
@@ -90,12 +96,33 @@ def _clean_item(item: Any, today: date) -> Optional[ExpenseDraft]:
     description = item.get("description")
     description = " ".join(description.split())[:MAX_DESCRIPTION_CHARS] if isinstance(description, str) else None
     category = item.get("category")
+    known = isinstance(category, str) and is_known_category(category)
     return ExpenseDraft(
         amount=round(amount, 2),
-        category=normalize_category(category if isinstance(category, str) else None),
+        category=normalize_category(category) if known else DEFAULT_CATEGORY,
         description=description or None,
         expense_date=resolve_date(item.get("date"), item.get("days_ago"), today, item.get("weekday")),
+        needs_review=not known,              # fill_categories() replaces this guess when there is a description
     )
+
+
+async def _suggested(draft: ExpenseDraft) -> ExpenseDraft:
+    suggestion = await category_model.suggest(draft.description)
+    return draft.model_copy(update={"category": suggestion.category, "category_source": suggestion.source,
+                                    "needs_review": suggestion.needs_review})
+
+
+async def fill_categories(drafts: list[ExpenseDraft]) -> list[ExpenseDraft]:
+    """Drafts whose category the parser left out (or gave outside the 7) get one from the category model,
+    all at once. category_model.suggest always answers (its last resort is the keyword map)."""
+    todo = [i for i, d in enumerate(drafts) if d.category_source == "parser" and d.needs_review and d.description]
+    if not todo:
+        return drafts
+    filled = await asyncio.gather(*(_suggested(drafts[i]) for i in todo))
+    drafts = list(drafts)
+    for i, draft in zip(todo, filled):
+        drafts[i] = draft
+    return drafts
 
 
 async def parse_expenses(text: str, today: Optional[date] = None) -> list[ExpenseDraft]:
@@ -131,5 +158,7 @@ async def parse_expenses(text: str, today: Optional[date] = None) -> list[Expens
         raise ParseFailed("The AI service sent a reply I could not read.")
 
     drafts = [d for d in (_clean_item(i, today) for i in items[:MAX_DRAFTS]) if d is not None]
-    logger.info("expense parse: %d item(s) in, %d draft(s) out", len(items), len(drafts))
+    drafts = await fill_categories(drafts)
+    logger.info("expense parse: %d item(s) in, %d draft(s) out, %d category filled in", len(items), len(drafts),
+                sum(d.category_source != "parser" for d in drafts))
     return drafts

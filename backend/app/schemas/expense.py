@@ -88,6 +88,10 @@ class ExpenseDraft(BaseModel):
     category: str
     description: Optional[str] = None
     expense_date: date
+    # V8: who chose the category. "parser" = the parse model itself; otherwise the category model that filled in
+    # when the parser gave none of the 7 (llm | finetuned | embed_lr | keyword). needs_review: ask the user to check.
+    category_source: str = "parser"
+    needs_review: bool = False
 
 
 class ExpenseParseOut(BaseModel):

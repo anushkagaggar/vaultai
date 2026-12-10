@@ -556,6 +556,10 @@ export interface ExpenseDraft {
   category: string;
   description: string | null;
   expense_date: string;        // YYYY-MM-DD
+  // V8: "parser" when the parse model chose the category, else the category model that filled it in
+  // (llm | finetuned | embed_lr | keyword). Absent on drafts from the offline fallback parser.
+  category_source?: string;
+  needs_review?: boolean;      // unsure: ask the user to check the category
 }
 
 export interface Transcript {
