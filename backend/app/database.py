@@ -17,6 +17,10 @@ def get_async_engine():
             settings.DATABASE_URL,
             echo=False,
             future=True,
+            # Neon closes connections when its compute suspends after a few idle minutes. Without these,
+            # the first query after an idle spell gets a dead pooled connection ("connection is closed").
+            pool_pre_ping=True,     # test each connection when it is taken from the pool; reconnect if dead
+            pool_recycle=300,       # and never reuse one older than 5 minutes
         )
 
     return _async_engine
@@ -35,6 +39,8 @@ def get_sync_engine():
             sync_url,
             echo=False,
             future=True,
+            pool_pre_ping=True,     # same reason as the async engine above
+            pool_recycle=300,
         )
 
     return _sync_engine
