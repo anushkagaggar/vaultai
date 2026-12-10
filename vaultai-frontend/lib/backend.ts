@@ -492,6 +492,9 @@ export interface BillItem {
   amount: number;
   quantity: number | null;
   category: string;
+  // V8: "extractor" (the bill model), "derived" (the taxes line) or the category model that filled it in.
+  category_source?: string;
+  needs_review?: boolean;            // no confident category: ask the user to check it
 }
 
 export interface BillDraft {

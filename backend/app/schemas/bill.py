@@ -137,6 +137,11 @@ class BillItem(BaseModel):
     amount: float = Field(gt=0)
     quantity: Optional[float] = None
     category: str = Field(min_length=1, max_length=100)
+    # V8: who chose the category. "extractor" = the bill-reading model; "derived" = the added taxes line (it follows
+    # the biggest category); otherwise the category model that filled in (llm | finetuned | embed_lr | keyword).
+    # needs_review: no confident category, ask the user to check it. Defaults keep drafts stored before V8 readable.
+    category_source: str = "extractor"
+    needs_review: bool = False
 
 
 class BillDraft(BaseModel):

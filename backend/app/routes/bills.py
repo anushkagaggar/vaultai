@@ -35,7 +35,7 @@ from app.models.expense import Expense
 from app.models.user import User
 from app.observability.metrics import BILL_PROCESSING_SECONDS, BILLS_PROCESSED
 from app.schemas.bill import BillConfirm, BillDraft, BillOut
-from app.services.bill_extractor import ExtractionFailed, extract_bill
+from app.services.bill_extractor import ExtractionFailed, extract_bill, fill_categories
 from app.services.bill_reader import BillProcessingError, read_bill, sniff_type
 
 logger = logging.getLogger("vaultai.bills")
@@ -114,6 +114,11 @@ async def process_bill(bill_id: int, content: bytes, mime: str, maker: async_ses
             bill.source = readable.source
 
             draft = await extract_bill(readable, date.today())
+            try:                                                    # V8: a better guess than "Other"; optional
+                draft = await fill_categories(draft)
+            except Exception:
+                logger.warning("bill %s: category fill-in failed; keeping the bill model's categories", bill_id,
+                               exc_info=True)
             bill.extracted = draft.model_dump(mode="json")
             bill.status = "ready"
             bill.error = None

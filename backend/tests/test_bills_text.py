@@ -691,3 +691,84 @@ def test_build_draft_never_returns_invalid_items():
     assert draft.items[0].description == "Item" and draft.items[0].category == "Other"
     assert len(draft.items[1].description) == 255
     assert all(i.amount > 0 for i in draft.items)
+
+
+# ---------------------------------------------------------------------------
+# V8: categories the bill model left out are filled in by the category model
+# ---------------------------------------------------------------------------
+
+def _suggest(monkeypatch, answers: dict):
+    from app.ml import category_model
+    asked = []
+
+    async def fake_suggest(text):
+        asked.append(text)
+        return category_model.Suggestion(*answers[text])
+
+    monkeypatch.setattr(category_model, "suggest", fake_suggest)
+    return asked
+
+
+def test_build_draft_flags_items_without_a_usable_category():
+    extracted = ExtractedBill.model_validate({"total": 1000, "items": [
+        {"description": "Taxi", "amount": 600, "category": "transport"},
+        {"description": "Paneer tikka", "amount": 200, "category": "Restaurant"},
+        {"description": None, "amount": 100, "category": None},
+    ]})
+
+    draft = build_draft(extracted, TODAY)
+
+    assert [(i.description, i.category, i.category_source, i.needs_review) for i in draft.items] == [
+        ("Taxi", "Transport", "extractor", False),
+        ("Paneer tikka", "Other", "extractor", True),
+        ("Item", "Other", "extractor", True),
+        ("Taxes and charges", "Transport", "derived", False),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_fill_categories_asks_only_for_flagged_items_and_moves_the_tax_line(monkeypatch):
+    extracted = ExtractedBill.model_validate({"total": 1000, "items": [
+        {"description": "Taxi", "amount": 300, "category": "Transport"},
+        {"description": "Paneer tikka", "amount": 400, "category": "Restaurant"},
+        {"description": None, "amount": 100, "category": None},
+    ]})
+    asked = _suggest(monkeypatch, {"Paneer tikka": ("Food", 0.93, "finetuned", False)})
+
+    draft = await bill_extractor.fill_categories(build_draft(extracted, TODAY))
+
+    assert asked == ["Paneer tikka"]                         # never the known one, never the "Item" placeholder
+    assert [(i.category, i.category_source, i.needs_review) for i in draft.items] == [
+        ("Transport", "extractor", False),
+        ("Food", "finetuned", False),
+        ("Other", "extractor", True),
+        ("Food", "derived", False),                          # Food (400) is now the biggest category
+    ]
+
+
+@pytest.mark.asyncio
+async def test_a_bill_with_no_items_is_categorised_from_the_merchant(monkeypatch):
+    asked = _suggest(monkeypatch, {"MSEDCL": ("Utilities", None, "llm", False)})
+
+    named = await bill_extractor.fill_categories(build_draft(ExtractedBill(merchant="MSEDCL", total=1840), TODAY))
+    unnamed = await bill_extractor.fill_categories(build_draft(ExtractedBill(total=500), TODAY))
+
+    assert asked == ["MSEDCL"]
+    assert (named.items[0].category, named.items[0].category_source) == ("Utilities", "llm")
+    assert (unnamed.items[0].description, unnamed.items[0].category, unnamed.items[0].needs_review) == (
+        "Bill total", "Other", True)
+
+
+@pytest.mark.asyncio
+async def test_fill_categories_makes_no_call_when_every_category_is_known(monkeypatch):
+    asked = _suggest(monkeypatch, {})
+    draft = build_draft(ExtractedBill.model_validate({"items": [{"description": "Taxi", "amount": 60,
+                                                                  "category": "Transport"}]}), TODAY)
+
+    assert await bill_extractor.fill_categories(draft) == draft and asked == []
+
+
+def test_drafts_stored_before_v8_still_load():
+    from app.schemas.bill import BillDraft
+    old = BillDraft.model_validate({"items": [{"description": "Burger", "amount": 300, "category": "Food"}]})
+    assert (old.items[0].category_source, old.items[0].needs_review) == ("extractor", False)

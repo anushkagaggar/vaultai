@@ -114,6 +114,12 @@ export function BillReviewTable({
         </div>
       )}
 
+      {rows.some((row) => row.unsure) && !merge && (
+        <div style={{ marginBottom: 12, fontSize: 12, color: "#F59E0B" }}>
+          Categories outlined in amber are a guess. Please check them.
+        </div>
+      )}
+
       {/* Merchant and date apply to every line */}
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 16 }}>
         <label style={{ flex: 1, minWidth: 200 }}>
@@ -165,10 +171,11 @@ export function BillReviewTable({
                 aria-invalid={invalid}
               />
               <select
-                style={{ ...input, opacity: merge ? 0.5 : 1 }}
+                style={{ ...input, opacity: merge ? 0.5 : 1, border: row.unsure && !merge ? "1px solid #F59E0B" : input.border }}
                 value={row.category}
                 disabled={merge}
-                onChange={(e) => update(row.key, { category: e.target.value })}
+                onChange={(e) => update(row.key, { category: e.target.value, unsure: false })}
+                title={row.unsure ? "Not sure about this category, please check it" : undefined}
               >
                 {categoryOptions(row.category).map((category) => (
                   <option key={category} value={category}>{category}</option>
