@@ -37,6 +37,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     mode.add_argument("--record-missing", action="store_true",
                       help="LLM suites: reuse saved replies, call the model only for new requests, save the result")
     args = parser.parse_args(argv)
+    # Devanagari rows must not crash the scorecard when output is piped or redirected with a non-UTF-8 code page.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="backslashreplace")
     args.llm_mode = ("record" if args.record else "replay" if args.replay
                      else "update" if args.record_missing else "live")
 

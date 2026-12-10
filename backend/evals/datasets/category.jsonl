@@ -1,0 +1,211 @@
+{"id": "k001", "text": "Swiggy order biryani", "expected": "Food", "tags": ["food", "merchant"]}
+{"id": "k002", "text": "Zomato dinner", "expected": "Food", "tags": ["food", "merchant"]}
+{"id": "k003", "text": "BigBasket groceries", "expected": "Food", "tags": ["food", "merchant"]}
+{"id": "k004", "text": "vegetables from sabzi mandi", "expected": "Food", "tags": ["food", "no_keyword"]}
+{"id": "k005", "text": "milk and bread", "expected": "Food", "tags": ["food", "no_keyword"]}
+{"id": "k006", "text": "chai and samosa", "expected": "Food", "tags": ["food", "no_keyword"]}
+{"id": "k007", "text": "Domino's pizza", "expected": "Food", "tags": ["food", "merchant", "no_keyword"]}
+{"id": "k008", "text": "lunch with team at office canteen", "expected": "Food", "tags": ["food"]}
+{"id": "k009", "text": "Blinkit atta dal rice", "expected": "Food", "tags": ["food", "merchant", "no_keyword"]}
+{"id": "k010", "text": "fruits from the market", "expected": "Food", "tags": ["food", "no_keyword"]}
+{"id": "k011", "text": "Starbucks coffee", "expected": "Food", "tags": ["food", "merchant", "no_keyword"]}
+{"id": "k012", "text": "dinner at Barbeque Nation", "expected": "Food", "tags": ["food"]}
+{"id": "k013", "text": "kirana store monthly ration", "expected": "Food", "tags": ["food", "hinglish", "no_keyword"]}
+{"id": "k014", "text": "sabzi wale ko diye", "expected": "Food", "tags": ["food", "hinglish", "no_keyword"]}
+{"id": "k015", "text": "doodh ka bill", "expected": "Food", "tags": ["food", "hinglish", "no_keyword", "ambiguous"]}
+{"id": "k016", "text": "Zepto eggs and paneer", "expected": "Food", "tags": ["food", "merchant", "no_keyword"]}
+{"id": "k017", "text": "McDonald's burger", "expected": "Food", "tags": ["food", "merchant", "no_keyword"]}
+{"id": "k018", "text": "birthday cake from bakery", "expected": "Food", "tags": ["food", "no_keyword"]}
+{"id": "k019", "text": "chocolate and cold drink", "expected": "Food", "tags": ["food", "substring_trap"]}
+{"id": "k020", "text": "Coca Cola bottles for party", "expected": "Food", "tags": ["food", "substring_trap"]}
+{"id": "k021", "text": "ice cream", "expected": "Food", "tags": ["food", "no_keyword"]}
+{"id": "k022", "text": "tiffin service monthly", "expected": "Food", "tags": ["food", "no_keyword"]}
+{"id": "k023", "text": "hostel mess fees for the month", "expected": "Food", "tags": ["food", "no_keyword", "ambiguous"]}
+{"id": "k024", "text": "swiggy instamart", "expected": "Food", "tags": ["food", "merchant", "no_keyword"]}
+{"id": "k025", "text": "सब्ज़ी और फल", "expected": "Food", "tags": ["food", "devanagari"]}
+{"id": "k026", "text": "राशन का सामान", "expected": "Food", "tags": ["food", "devanagari"]}
+{"id": "k027", "text": "khana order kiya", "expected": "Food", "tags": ["food", "hinglish", "no_keyword"]}
+{"id": "k028", "text": "breakfast at Haldiram's", "expected": "Food", "tags": ["food"]}
+{"id": "k029", "text": "groceries from DMart", "expected": "Food", "tags": ["food", "merchant"]}
+{"id": "k030", "text": "pani puri", "expected": "Food", "tags": ["food", "hinglish", "no_keyword"]}
+{"id": "k031", "text": "watermelon and mangoes", "expected": "Food", "tags": ["food", "substring_trap"]}
+{"id": "k032", "text": "Uber to airport", "expected": "Transport", "tags": ["transport", "merchant"]}
+{"id": "k033", "text": "Ola cab to office", "expected": "Transport", "tags": ["transport", "merchant"]}
+{"id": "k034", "text": "Rapido bike taxi", "expected": "Transport", "tags": ["transport", "merchant", "no_keyword"]}
+{"id": "k035", "text": "auto rickshaw fare", "expected": "Transport", "tags": ["transport"]}
+{"id": "k036", "text": "petrol for bike", "expected": "Transport", "tags": ["transport"]}
+{"id": "k037", "text": "diesel full tank", "expected": "Transport", "tags": ["transport", "no_keyword"]}
+{"id": "k038", "text": "metro card recharge", "expected": "Transport", "tags": ["transport", "substring_trap"]}
+{"id": "k039", "text": "FASTag recharge", "expected": "Transport", "tags": ["transport", "substring_trap"]}
+{"id": "k040", "text": "IRCTC train ticket", "expected": "Transport", "tags": ["transport", "merchant"]}
+{"id": "k041", "text": "flight to Bangalore IndiGo", "expected": "Transport", "tags": ["transport", "no_keyword"]}
+{"id": "k042", "text": "bus pass monthly", "expected": "Transport", "tags": ["transport"]}
+{"id": "k043", "text": "parking at mall", "expected": "Transport", "tags": ["transport", "no_keyword"]}
+{"id": "k044", "text": "toll tax on highway", "expected": "Transport", "tags": ["transport", "no_keyword"]}
+{"id": "k045", "text": "car service at Maruti workshop", "expected": "Transport", "tags": ["transport", "no_keyword"]}
+{"id": "k046", "text": "bike puncture repair", "expected": "Transport", "tags": ["transport", "no_keyword"]}
+{"id": "k047", "text": "Namma Yatri auto", "expected": "Transport", "tags": ["transport", "merchant"]}
+{"id": "k048", "text": "cab fare", "expected": "Transport", "tags": ["transport"]}
+{"id": "k049", "text": "CNG refill", "expected": "Transport", "tags": ["transport", "no_keyword"]}
+{"id": "k050", "text": "train tickets to Jaipur", "expected": "Transport", "tags": ["transport"]}
+{"id": "k051", "text": "Redbus ticket to Pune", "expected": "Transport", "tags": ["transport", "merchant"]}
+{"id": "k052", "text": "airport taxi", "expected": "Transport", "tags": ["transport", "no_keyword"]}
+{"id": "k053", "text": "tyre change for scooter", "expected": "Transport", "tags": ["transport", "no_keyword"]}
+{"id": "k054", "text": "petrol pump", "expected": "Transport", "tags": ["transport"]}
+{"id": "k055", "text": "ऑटो का किराया", "expected": "Transport", "tags": ["transport", "devanagari"]}
+{"id": "k056", "text": "पेट्रोल डलवाया", "expected": "Transport", "tags": ["transport", "devanagari"]}
+{"id": "k057", "text": "auto wale bhaiya ko 80 diye", "expected": "Transport", "tags": ["transport", "hinglish"]}
+{"id": "k058", "text": "gaadi me petrol", "expected": "Transport", "tags": ["transport", "hinglish"]}
+{"id": "k059", "text": "Uber Moto ride", "expected": "Transport", "tags": ["transport", "merchant"]}
+{"id": "k060", "text": "car wash", "expected": "Transport", "tags": ["transport", "no_keyword", "ambiguous"]}
+{"id": "k061", "text": "Delhi metro smart card", "expected": "Transport", "tags": ["transport", "no_keyword"]}
+{"id": "k062", "text": "Amazon order headphones", "expected": "Shopping", "tags": ["shopping", "merchant"]}
+{"id": "k063", "text": "Flipkart phone case", "expected": "Shopping", "tags": ["shopping", "merchant"]}
+{"id": "k064", "text": "Myntra kurta", "expected": "Shopping", "tags": ["shopping", "merchant", "no_keyword"]}
+{"id": "k065", "text": "new shoes", "expected": "Shopping", "tags": ["shopping", "no_keyword"]}
+{"id": "k066", "text": "jeans and t-shirt", "expected": "Shopping", "tags": ["shopping", "no_keyword"]}
+{"id": "k067", "text": "clothes for Diwali", "expected": "Shopping", "tags": ["shopping"]}
+{"id": "k068", "text": "Ajio sale", "expected": "Shopping", "tags": ["shopping", "merchant", "no_keyword"]}
+{"id": "k069", "text": "bedsheets and curtains", "expected": "Shopping", "tags": ["shopping", "no_keyword"]}
+{"id": "k070", "text": "laptop bag", "expected": "Shopping", "tags": ["shopping", "no_keyword"]}
+{"id": "k071", "text": "Nykaa lipstick", "expected": "Shopping", "tags": ["shopping", "merchant", "no_keyword"]}
+{"id": "k072", "text": "birthday gift for mom", "expected": "Shopping", "tags": ["shopping", "no_keyword"]}
+{"id": "k073", "text": "mobile cover", "expected": "Shopping", "tags": ["shopping", "substring_trap"]}
+{"id": "k074", "text": "steel water bottle", "expected": "Shopping", "tags": ["shopping", "substring_trap"]}
+{"id": "k075", "text": "Decathlon cricket bat", "expected": "Shopping", "tags": ["shopping", "merchant", "no_keyword"]}
+{"id": "k076", "text": "IKEA bookshelf", "expected": "Shopping", "tags": ["shopping", "merchant", "no_keyword"]}
+{"id": "k077", "text": "Meesho saree", "expected": "Shopping", "tags": ["shopping", "merchant", "no_keyword"]}
+{"id": "k078", "text": "watch from Titan", "expected": "Shopping", "tags": ["shopping", "no_keyword"]}
+{"id": "k079", "text": "earphones from Croma", "expected": "Shopping", "tags": ["shopping", "merchant", "no_keyword"]}
+{"id": "k080", "text": "kitchen utensils", "expected": "Shopping", "tags": ["shopping", "no_keyword"]}
+{"id": "k081", "text": "pressure cooker", "expected": "Shopping", "tags": ["shopping", "no_keyword"]}
+{"id": "k082", "text": "diwali lights and decorations", "expected": "Shopping", "tags": ["shopping", "no_keyword"]}
+{"id": "k083", "text": "phone charger", "expected": "Shopping", "tags": ["shopping", "no_keyword"]}
+{"id": "k084", "text": "स्कूल बैग", "expected": "Shopping", "tags": ["shopping", "devanagari"]}
+{"id": "k085", "text": "नए कपड़े", "expected": "Shopping", "tags": ["shopping", "devanagari"]}
+{"id": "k086", "text": "kapde kharide", "expected": "Shopping", "tags": ["shopping", "hinglish", "no_keyword"]}
+{"id": "k087", "text": "joote liye", "expected": "Shopping", "tags": ["shopping", "hinglish", "no_keyword"]}
+{"id": "k088", "text": "Lenskart sunglasses", "expected": "Shopping", "tags": ["shopping", "merchant", "no_keyword", "ambiguous"]}
+{"id": "k089", "text": "books from Amazon", "expected": "Shopping", "tags": ["shopping", "merchant"]}
+{"id": "k090", "text": "gaming mouse", "expected": "Shopping", "tags": ["shopping", "no_keyword"]}
+{"id": "k091", "text": "Tanishq earrings", "expected": "Shopping", "tags": ["shopping", "merchant", "no_keyword"]}
+{"id": "k092", "text": "electricity bill", "expected": "Utilities", "tags": ["utilities"]}
+{"id": "k093", "text": "BESCOM bill", "expected": "Utilities", "tags": ["utilities", "merchant", "no_keyword"]}
+{"id": "k094", "text": "water bill", "expected": "Utilities", "tags": ["utilities"]}
+{"id": "k095", "text": "Airtel postpaid", "expected": "Utilities", "tags": ["utilities", "merchant", "no_keyword"]}
+{"id": "k096", "text": "Jio recharge", "expected": "Utilities", "tags": ["utilities", "merchant"]}
+{"id": "k097", "text": "wifi bill", "expected": "Utilities", "tags": ["utilities"]}
+{"id": "k098", "text": "broadband ACT Fibernet", "expected": "Utilities", "tags": ["utilities", "merchant", "no_keyword"]}
+{"id": "k099", "text": "gas cylinder booking", "expected": "Utilities", "tags": ["utilities", "no_keyword"]}
+{"id": "k100", "text": "Indane LPG", "expected": "Utilities", "tags": ["utilities", "merchant", "no_keyword"]}
+{"id": "k101", "text": "Tata Play DTH recharge", "expected": "Utilities", "tags": ["utilities", "merchant"]}
+{"id": "k102", "text": "mobile recharge", "expected": "Utilities", "tags": ["utilities"]}
+{"id": "k103", "text": "piped gas bill", "expected": "Utilities", "tags": ["utilities", "no_keyword"]}
+{"id": "k104", "text": "internet bill", "expected": "Utilities", "tags": ["utilities"]}
+{"id": "k105", "text": "Vi prepaid recharge", "expected": "Utilities", "tags": ["utilities", "merchant"]}
+{"id": "k106", "text": "light bill", "expected": "Utilities", "tags": ["utilities", "no_keyword"]}
+{"id": "k107", "text": "bijli ka bill", "expected": "Utilities", "tags": ["utilities", "hinglish", "no_keyword"]}
+{"id": "k108", "text": "paani ka bill", "expected": "Utilities", "tags": ["utilities", "hinglish", "no_keyword"]}
+{"id": "k109", "text": "बिजली का बिल", "expected": "Utilities", "tags": ["utilities", "devanagari"]}
+{"id": "k110", "text": "मोबाइल रिचार्ज", "expected": "Utilities", "tags": ["utilities", "devanagari"]}
+{"id": "k111", "text": "wifi ka bill bhara", "expected": "Utilities", "tags": ["utilities", "hinglish"]}
+{"id": "k112", "text": "Adani Electricity", "expected": "Utilities", "tags": ["utilities", "merchant"]}
+{"id": "k113", "text": "MSEB bill", "expected": "Utilities", "tags": ["utilities", "merchant", "no_keyword"]}
+{"id": "k114", "text": "phone bill", "expected": "Utilities", "tags": ["utilities", "no_keyword"]}
+{"id": "k115", "text": "BSNL landline", "expected": "Utilities", "tags": ["utilities", "merchant", "no_keyword"]}
+{"id": "k116", "text": "electricity prepaid meter top up", "expected": "Utilities", "tags": ["utilities"]}
+{"id": "k117", "text": "JioFiber monthly", "expected": "Utilities", "tags": ["utilities", "merchant", "no_keyword"]}
+{"id": "k118", "text": "cooking gas refill", "expected": "Utilities", "tags": ["utilities", "no_keyword"]}
+{"id": "k119", "text": "Hathway cable", "expected": "Utilities", "tags": ["utilities", "merchant", "no_keyword"]}
+{"id": "k120", "text": "water tanker", "expected": "Utilities", "tags": ["utilities"]}
+{"id": "k121", "text": "postpaid bill", "expected": "Utilities", "tags": ["utilities", "no_keyword"]}
+{"id": "k122", "text": "doctor consultation", "expected": "Health", "tags": ["health"]}
+{"id": "k123", "text": "medicines from Apollo pharmacy", "expected": "Health", "tags": ["health", "merchant"]}
+{"id": "k124", "text": "blood test at Thyrocare", "expected": "Health", "tags": ["health", "merchant", "no_keyword"]}
+{"id": "k125", "text": "dentist", "expected": "Health", "tags": ["health", "no_keyword"]}
+{"id": "k126", "text": "Practo consultation", "expected": "Health", "tags": ["health", "merchant", "no_keyword"]}
+{"id": "k127", "text": "PharmEasy order", "expected": "Health", "tags": ["health", "merchant", "no_keyword"]}
+{"id": "k128", "text": "1mg medicines", "expected": "Health", "tags": ["health", "merchant"]}
+{"id": "k129", "text": "gym membership", "expected": "Health", "tags": ["health"]}
+{"id": "k130", "text": "physiotherapy session", "expected": "Health", "tags": ["health", "no_keyword"]}
+{"id": "k131", "text": "eye checkup and glasses", "expected": "Health", "tags": ["health", "no_keyword"]}
+{"id": "k132", "text": "hospital bill", "expected": "Health", "tags": ["health"]}
+{"id": "k133", "text": "cough syrup", "expected": "Health", "tags": ["health", "no_keyword"]}
+{"id": "k134", "text": "vitamins", "expected": "Health", "tags": ["health", "no_keyword"]}
+{"id": "k135", "text": "health insurance premium", "expected": "Health", "tags": ["health"]}
+{"id": "k136", "text": "X-ray", "expected": "Health", "tags": ["health", "no_keyword"]}
+{"id": "k137", "text": "vaccination", "expected": "Health", "tags": ["health", "no_keyword"]}
+{"id": "k138", "text": "Cult.fit membership", "expected": "Health", "tags": ["health", "merchant", "no_keyword"]}
+{"id": "k139", "text": "yoga classes", "expected": "Health", "tags": ["health", "no_keyword", "ambiguous"]}
+{"id": "k140", "text": "dawai li", "expected": "Health", "tags": ["health", "hinglish", "no_keyword"]}
+{"id": "k141", "text": "doctor ki fees", "expected": "Health", "tags": ["health", "hinglish"]}
+{"id": "k142", "text": "दवाई", "expected": "Health", "tags": ["health", "devanagari"]}
+{"id": "k143", "text": "डॉक्टर की फीस", "expected": "Health", "tags": ["health", "devanagari"]}
+{"id": "k144", "text": "MRI scan", "expected": "Health", "tags": ["health", "no_keyword"]}
+{"id": "k145", "text": "protein powder", "expected": "Health", "tags": ["health", "no_keyword", "ambiguous"]}
+{"id": "k146", "text": "chemist shop", "expected": "Health", "tags": ["health", "no_keyword"]}
+{"id": "k147", "text": "Netmeds order", "expected": "Health", "tags": ["health", "merchant", "no_keyword"]}
+{"id": "k148", "text": "dental cleaning", "expected": "Health", "tags": ["health", "no_keyword"]}
+{"id": "k149", "text": "paracetamol", "expected": "Health", "tags": ["health", "no_keyword"]}
+{"id": "k150", "text": "therapy session", "expected": "Health", "tags": ["health", "no_keyword"]}
+{"id": "k151", "text": "medical store", "expected": "Health", "tags": ["health", "no_keyword"]}
+{"id": "k152", "text": "movie tickets", "expected": "Entertainment", "tags": ["entertainment"]}
+{"id": "k153", "text": "Netflix subscription", "expected": "Entertainment", "tags": ["entertainment", "merchant"]}
+{"id": "k154", "text": "BookMyShow", "expected": "Entertainment", "tags": ["entertainment", "merchant", "no_keyword"]}
+{"id": "k155", "text": "Spotify premium", "expected": "Entertainment", "tags": ["entertainment", "merchant", "no_keyword"]}
+{"id": "k156", "text": "concert tickets", "expected": "Entertainment", "tags": ["entertainment", "no_keyword"]}
+{"id": "k157", "text": "PVR popcorn and movie", "expected": "Entertainment", "tags": ["entertainment", "merchant"]}
+{"id": "k158", "text": "Amazon Prime subscription", "expected": "Entertainment", "tags": ["entertainment", "merchant", "substring_trap"]}
+{"id": "k159", "text": "Hotstar annual", "expected": "Entertainment", "tags": ["entertainment", "merchant", "no_keyword"]}
+{"id": "k160", "text": "bowling with friends", "expected": "Entertainment", "tags": ["entertainment", "no_keyword"]}
+{"id": "k161", "text": "Steam game purchase", "expected": "Entertainment", "tags": ["entertainment", "merchant"]}
+{"id": "k162", "text": "PlayStation Plus", "expected": "Entertainment", "tags": ["entertainment", "merchant", "no_keyword"]}
+{"id": "k163", "text": "IPL match tickets", "expected": "Entertainment", "tags": ["entertainment", "no_keyword"]}
+{"id": "k164", "text": "amusement park Wonderla", "expected": "Entertainment", "tags": ["entertainment", "merchant", "no_keyword"]}
+{"id": "k165", "text": "comedy show", "expected": "Entertainment", "tags": ["entertainment", "no_keyword"]}
+{"id": "k166", "text": "YouTube Premium", "expected": "Entertainment", "tags": ["entertainment", "merchant", "no_keyword"]}
+{"id": "k167", "text": "theatre play tickets", "expected": "Entertainment", "tags": ["entertainment", "substring_trap"]}
+{"id": "k168", "text": "Kindle Unlimited", "expected": "Entertainment", "tags": ["entertainment", "merchant", "no_keyword", "ambiguous"]}
+{"id": "k169", "text": "karaoke night", "expected": "Entertainment", "tags": ["entertainment", "no_keyword"]}
+{"id": "k170", "text": "picture dekhi", "expected": "Entertainment", "tags": ["entertainment", "hinglish", "no_keyword"]}
+{"id": "k171", "text": "film ke tickets", "expected": "Entertainment", "tags": ["entertainment", "hinglish", "no_keyword"]}
+{"id": "k172", "text": "सिनेमा टिकट", "expected": "Entertainment", "tags": ["entertainment", "devanagari"]}
+{"id": "k173", "text": "फिल्म देखी", "expected": "Entertainment", "tags": ["entertainment", "devanagari"]}
+{"id": "k174", "text": "gaming arcade", "expected": "Entertainment", "tags": ["entertainment", "no_keyword"]}
+{"id": "k175", "text": "Disney+ Hotstar", "expected": "Entertainment", "tags": ["entertainment", "merchant", "no_keyword"]}
+{"id": "k176", "text": "escape room", "expected": "Entertainment", "tags": ["entertainment", "no_keyword"]}
+{"id": "k177", "text": "music festival pass", "expected": "Entertainment", "tags": ["entertainment", "no_keyword"]}
+{"id": "k178", "text": "zoo entry tickets", "expected": "Entertainment", "tags": ["entertainment", "no_keyword"]}
+{"id": "k179", "text": "Zee5 subscription", "expected": "Entertainment", "tags": ["entertainment", "merchant", "no_keyword"]}
+{"id": "k180", "text": "board game cafe", "expected": "Entertainment", "tags": ["entertainment", "ambiguous"]}
+{"id": "k181", "text": "SonyLIV", "expected": "Entertainment", "tags": ["entertainment", "merchant", "no_keyword"]}
+{"id": "k182", "text": "house rent", "expected": "Other", "tags": ["other"]}
+{"id": "k183", "text": "school fees", "expected": "Other", "tags": ["other", "study"]}
+{"id": "k184", "text": "donation to temple", "expected": "Other", "tags": ["other"]}
+{"id": "k185", "text": "haircut", "expected": "Other", "tags": ["other"]}
+{"id": "k186", "text": "maid salary", "expected": "Other", "tags": ["other"]}
+{"id": "k187", "text": "laundry", "expected": "Other", "tags": ["other"]}
+{"id": "k188", "text": "life insurance premium", "expected": "Other", "tags": ["other"]}
+{"id": "k189", "text": "credit card annual fee", "expected": "Other", "tags": ["other"]}
+{"id": "k190", "text": "home loan EMI", "expected": "Other", "tags": ["other"]}
+{"id": "k191", "text": "courier charges", "expected": "Other", "tags": ["other"]}
+{"id": "k192", "text": "tuition fees", "expected": "Other", "tags": ["other", "study"]}
+{"id": "k193", "text": "pet food for dog", "expected": "Other", "tags": ["other", "substring_trap"]}
+{"id": "k194", "text": "salon", "expected": "Other", "tags": ["other"]}
+{"id": "k195", "text": "Udemy course", "expected": "Other", "tags": ["other", "merchant", "ambiguous", "study"]}
+{"id": "k196", "text": "bank charges", "expected": "Other", "tags": ["other"]}
+{"id": "k197", "text": "gift money to cousin", "expected": "Other", "tags": ["other", "ambiguous"]}
+{"id": "k198", "text": "wedding shagun", "expected": "Other", "tags": ["other", "hinglish"]}
+{"id": "k199", "text": "cook salary", "expected": "Other", "tags": ["other"]}
+{"id": "k200", "text": "dry cleaning", "expected": "Other", "tags": ["other"]}
+{"id": "k201", "text": "property tax", "expected": "Other", "tags": ["other"]}
+{"id": "k202", "text": "passport fees", "expected": "Other", "tags": ["other"]}
+{"id": "k203", "text": "society maintenance charges", "expected": "Other", "tags": ["other", "ambiguous"]}
+{"id": "k204", "text": "kiraya diya", "expected": "Other", "tags": ["other", "hinglish"]}
+{"id": "k205", "text": "bachon ki school fees", "expected": "Other", "tags": ["other", "hinglish", "study"]}
+{"id": "k206", "text": "किराया", "expected": "Other", "tags": ["other", "devanagari"]}
+{"id": "k207", "text": "दान", "expected": "Other", "tags": ["other", "devanagari"]}
+{"id": "k208", "text": "vet visit for cat", "expected": "Other", "tags": ["other", "ambiguous"]}
+{"id": "k209", "text": "business registration fee", "expected": "Other", "tags": ["other", "substring_trap"]}
+{"id": "k210", "text": "training course fee", "expected": "Other", "tags": ["other", "substring_trap", "study"]}
+{"id": "k211", "text": "ATM withdrawal", "expected": "Other", "tags": ["other"]}

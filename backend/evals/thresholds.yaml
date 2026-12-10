@@ -85,3 +85,20 @@ rag_groundedness:
   rupees_only: 1.0
   safe_shown: 0.9
   judge_accuracy: 0.93
+
+# category_keyword (V8 rung 1): the frontend's keyword map copied as-is, 211 synthetic rows, 2026-12-10:
+# accuracy 35.5% (75/211), macro-F1 36.9%, weakest class Shopping F1 22.9%. Low by design: 111 rows have no keyword
+# the map knows (merchants, Hindi) and 12 are substring traps. This is the baseline the later rungs must beat;
+# the gate only stops the copy from getting worse (floors one row under).
+category_keyword:
+  accuracy: 0.35
+  macro_f1: 0.36
+  min_class_f1: 0.22
+
+# category_llm (V8 rung 2): few-shot prompt category.v1 on openai/gpt-oss-20b, recorded 2026-12-10, replay identical:
+# accuracy 96.2% (203/211), macro-F1 96.3%, weakest class Other F1 87.5%, invalid replies 0%, ~844 ms per live call.
+# Floors one row under (202/211 = 95.7%). Gated in --replay, where the score is the same every run.
+category_llm:
+  accuracy: 0.95
+  macro_f1: 0.95
+  min_class_f1: 0.85

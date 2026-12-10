@@ -16,6 +16,8 @@ SUITE_MODULES: dict[str, str] = {
     "bill_extract": "evals.suites.bill_extract",
     "explanation": "evals.suites.explanation",
     "rag_groundedness": "evals.suites.rag_groundedness",
+    "category_keyword": "evals.suites.category_keyword",   # V8 rung 1
+    "category_llm": "evals.suites.category_llm",           # V8 rung 2
 }
 
 
