@@ -13,6 +13,7 @@ from typing import Any, Callable
 SUITE_MODULES: dict[str, str] = {
     "router": "evals.suites.router",
     "expense_parse": "evals.suites.expense_parse",
+    "bill_extract": "evals.suites.bill_extract",
 }
 
 

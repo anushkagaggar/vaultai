@@ -20,6 +20,19 @@ Labels say what a sensible user wants, not what the router returns today.
 Replies are recorded in `evals/recorded/expense_parse.jsonl` (`--record`) and replayed in CI (`--replay`). A changed
 prompt, model or row makes its recording miss, and that row fails until you record again.
 
+## bill_extract.jsonl (suite: bill_extract)
+`text` (a bill as pypdf would extract it from a text PDF), `expected` {`merchant`, `bill_date`, `currency`, `total`,
+`items`}, `tags`. Every row is **synthetic** (tag `synthetic`): the replies are recorded into a committed cassette, so
+real bills (your V5 photos and PDFs) must never go into this file. They get their own suite later, recorded locally only.
+- `total` is what was paid (grand total / net payable, after tax, discount and round-off), checked within 1 rupee.
+- `items` are goods and services only: no subtotal, tax, GST, service charge, fee, discount or total lines. An item's
+  amount is the line total (quantity applied). `items: null` means items are not scored (e.g. a utility bill, where
+  which charges count as items is a matter of taste).
+- `merchant` and `bill_date` may be a list of accepted answers when the bill is honestly ambiguous (order date vs invoice
+  date, delivery app vs restaurant). `null` means there is none (or it is not a bill).
+- Dates are day-first (India): 03/04/2026 is 3 April 2026. Today is 2026-12-09.
+- A test checks that every expected total and item amount is actually printed on the bill.
+
 ## data_questions.jsonl + data_tools.json (planned "Ask your data" tools)
 
 `data_tools.json` is the **catalogue** of planned read-only tools for `backend/app/tools/`. It lists their arguments,
