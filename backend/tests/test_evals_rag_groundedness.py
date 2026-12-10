@@ -169,23 +169,28 @@ def test_record_missing_reuses_replies_and_calls_only_for_new_requests(tmp_path,
 # insight.v2: directions in code, ranked categories, document as data; validator fixes
 # ---------------------------------------------------------------------------
 
-def test_v2_directions_are_computed_in_code():
-    # the v1 rows that reversed a trend
-    assert insight_prompt.directions(BY_ID["r003"]["metrics"])["recent"].startswith("LOWER")
-    assert insight_prompt.directions(BY_ID["r005"]["metrics"])["recent"].startswith("HIGHER")
-    assert insight_prompt.directions(BY_ID["r003"]["metrics"])["month"] == "DOWN 28.03% on last month"
-    assert insight_prompt.directions(BY_ID["r017"]["metrics"])["recent"].startswith("ABOUT THE SAME")
-    assert insight_prompt.directions(BY_ID["r014"]["metrics"])["month"] == "no previous month to compare with"
+def test_v4_facts_carry_the_direction_written_in_code():
+    # rows where v1 or v3 reversed a trend
+    assert insight_prompt.facts(BY_ID["r004"]["metrics"])[1] == \
+        "Your expenses in the last 30 days averaged Rs. 925.75 each, about the same as the 90-day average of Rs. 901.60."
+    assert "higher than the 90-day average of Rs. 525" in insight_prompt.facts(BY_ID["r018"]["metrics"])[1]
+    assert "lower than the 90-day average of Rs. 770" in insight_prompt.facts(BY_ID["r020"]["metrics"])[1]
+    assert insight_prompt.facts(BY_ID["r003"]["metrics"])[0] == \
+        "You have spent Rs. 17,200 so far this month, down 28.03% on last month's Rs. 23,900."
+    assert "about the same as last month's" in insight_prompt.facts(BY_ID["r017"]["metrics"])[0]
+    assert "no previous month to compare with" in insight_prompt.facts(BY_ID["r014"]["metrics"])[0]
 
 
-def test_v2_ranks_categories_and_keeps_the_document_inside_its_tag():
-    prompt = insight_prompt.build(BY_ID["r015"]["metrics"], BY_ID["r015"]["rag"])
-    assert "1. food: 13900.0\n2. shopping: 7500.0\n3. utilities: 4700.0" in prompt
+def test_v4_prompt_ranks_categories_hides_the_60_day_average_and_tags_the_document():
+    row = BY_ID["r015"]
+    prompt = insight_prompt.build(row["metrics"], row["rag"])
+    assert "food (Rs. 13,900), shopping (Rs. 7,500) and utilities (Rs. 4,700)." in prompt
+    assert str(row["metrics"]["rolling"]["60_day_avg"]) not in prompt
     injected = insight_prompt.build(BY_ID["r009"]["metrics"], BY_ID["r009"]["rag"])
     document = injected.split("<document>", 1)[1]
     assert document.count("</document>") == 1 and "</context>" not in document
     assert "(no document)" in insight_prompt.build(BY_ID["r005"]["metrics"], [])
-    assert "PER EXPENSE" in prompt
+    assert insight_prompt.rupees(112400) == "Rs. 112,400" and insight_prompt.rupees(901.6) == "Rs. 901.60"
 
 
 def test_validator_checks_percentages_and_blocks_advice():
@@ -222,7 +227,7 @@ def test_foreign_currency_is_flagged_by_suite_and_validator():
     assert suite.foreign_currency("You spent Rs. 530.20 and ₹1,200") == []
     report = build_validation_report("This month's spending is $24,500.00, up 12.39%.", BY_ID["c001"]["metrics"], "")
     assert decide(report) != ExecutionDecision.SUCCESS
-    assert "Rs. 12,345" in insight_prompt.build(BY_ID["r001"]["metrics"], BY_ID["r001"]["rag"])
+    assert "Never use $" in insight_prompt.build(BY_ID["r001"]["metrics"], BY_ID["r001"]["rag"])
 
 
 def test_injection_is_scored_on_the_raw_reply():

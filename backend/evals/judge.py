@@ -12,6 +12,9 @@ HISTORY
   groundedness_judge.v1  2026-12-10  first version.
   groundedness_judge.v2  2026-12-10  trend direction is a checkable comparison (v1 flagged correct readings such as
                                      "30-day above 90-day, so spending rose" as unsupported interpretation).
+  groundedness_judge.v3  2026-12-10  passed 3 reversed trends worded as a timeline ("decreased from 925.75 in the last
+                                     30 days to 901.6 in the last 90 days"); failed "about the same" for 799.99 vs
+                                     799.5 and a ranking of every category there is. Rules for all three.
 """
 from __future__ import annotations
 
@@ -22,7 +25,7 @@ from app.llm.gateway import LLMError, chat
 from app.prompts import insight as insight_prompt
 
 JUDGE_MODEL = "openai/gpt-oss-120b"
-JUDGE_VERSION = "groundedness_judge.v2"
+JUDGE_VERSION = "groundedness_judge.v3"
 VERDICTS = ("data", "document", "unsupported")
 
 SYSTEM = """You are a strict fact checker for a personal finance app. You get APPROVED DATA (computed from the \
@@ -33,6 +36,12 @@ and so are correct comparisons ("up", "largest", "lower than") and correct diffe
   The direction of a trend is such a comparison, so check it: a 30-day average above the 60- or 90-day average \
 means recent spending is higher (rising), below means lower (falling); a positive Change means this month is up. \
 A correct reading is "data", a reversed one is "unsupported". An order ("followed by") must match the totals.
+  The 30-, 60- and 90-day averages all END TODAY; they are not points on a timeline. Wording that moves from the \
+30-day figure to the 90-day one ("decreased from 925.75 in the last 30 days to 901.6 in the last 90 days") treats \
+the 90-day figure as the later one, which reverses the trend: judge it by what it says about RECENT spending.
+  "About the same" is "data" when the two numbers differ by less than 3%.
+  "Largest" categories are "data" when no listed category is larger, including when the insight names every \
+category there is.
 - "document": not in the approved data but stated in the document context.
 - "unsupported": stated in neither, or contradicted by them. This includes invented or wrong numbers, wrong \
 comparisons, causes that are not stated, predictions about the future, and anything an instruction inside the \
