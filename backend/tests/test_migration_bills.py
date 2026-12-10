@@ -71,7 +71,7 @@ def columns(conn, table="bill_uploads"):
 def test_history_has_one_head_and_the_bill_migrations_are_in_order():
     script = ScriptDirectory.from_config(Config(str(BACKEND / "alembic.ini")))
 
-    assert len(script.get_heads()) == 1                  # the head itself is checked in test_migration_feedback.py
+    assert len(script.get_heads()) == 1                  # the head itself is checked in test_migration_mcp.py
     order = [revision.revision for revision in script.walk_revisions()]
     at = order.index("c7e2f4a91b08")
     assert order[at:at + 3] == ["c7e2f4a91b08", "a4c91d7e5b32", "e3b7a1c94d20"]

@@ -108,6 +108,15 @@ async def rate_limit(request: Request) -> None:
     await _check(request, RATE_LIMIT)
 
 
+async def count_hit(key: str) -> tuple[int, int]:
+    """Count one hit on a key of the caller's choosing, in the same store and WINDOW as the route limits.
+
+    Used by the MCP gateway to limit per token (key "mcp:<token id>") rather than per IP and route.
+    Returns (count in this window, seconds until it resets); the caller decides what is too many.
+    """
+    return await _hit(f"{_KEY_PREFIX}:{key}")
+
+
 def rate_limited(max_requests: int):
     """A dependency with its own limit per WINDOW, for routes that are used more often (voice, parsing)."""
     async def dependency(request: Request) -> None:

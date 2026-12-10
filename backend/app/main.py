@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Depends
 import asyncio
 import os
@@ -29,6 +31,9 @@ from app.routes import plans
 from app.routes import bills
 from app.routes import voice
 from app.routes import feedback
+from app.routes import tokens
+from app.mcp.server import build_server as build_mcp_server
+from app.middleware.mcp_auth import McpAuthMiddleware
 from app.core.redis import close_redis
 from app.observability.metrics import (
     install_llm_metrics,
@@ -44,7 +49,30 @@ from app.observability.request_id import (
     install_request_id_logging,
 )
 
-app = FastAPI(title="VaultAI")  # redirect_slashes=True (default) — handles /expenses → /expenses/ automatically
+# ── MCP gateway (V9) ──────────────────────────────────────────────────────────
+# Streamable HTTP at /mcp/ (note the trailing slash), every request checked by McpAuthMiddleware.
+# Its session manager must run for the app's whole life, hence the lifespan below.
+mcp_server = build_mcp_server()
+mcp_http_app = mcp_server.streamable_http_app()
+
+
+# ── Startup / shutdown ────────────────────────────────────────────────────────
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    try:
+        init_collection()
+        print("Qdrant connected")
+    except Exception as e:
+        print("Qdrant unavailable — RAG disabled:", e)
+
+    async with mcp_server.session_manager.run():
+        yield
+
+    await close_redis()
+    await asyncio.to_thread(shutdown_tracing)   # flushes buffered traces; blocking, so off the event loop
+
+
+app = FastAPI(title="VaultAI", lifespan=lifespan)  # redirect_slashes=True (default) — handles /expenses → /expenses/ automatically
 
 # ── Middleware (order matters: added last = runs first) ───────────────────────
 
@@ -101,7 +129,9 @@ app.include_router(rag.router)
 app.include_router(bills.router)
 app.include_router(voice.router)
 app.include_router(feedback.router)
+app.include_router(tokens.router)    # V9: personal access tokens for MCP clients
 app.include_router(metrics_router)   # GET /metrics (off unless METRICS_TOKEN is set)
+app.mount("/mcp", McpAuthMiddleware(mcp_http_app))
 
 # ── Logging ───────────────────────────────────────────────────────────────────
 install_request_id_logging()   # every log record gets .request_id (must run before the first log line)
@@ -110,19 +140,6 @@ logging.basicConfig(
     format=LOG_FORMAT,         # "time | LEVEL | request-id | message"
 )
 
-# ── Startup ───────────────────────────────────────────────────────────────────
-@app.on_event("startup")
-async def startup_event():
-    try:
-        init_collection()
-        print("Qdrant connected")
-    except Exception as e:
-        print("Qdrant unavailable — RAG disabled:", e)
-
-@app.on_event("shutdown")
-async def shutdown_event():
-    await close_redis()
-    await asyncio.to_thread(shutdown_tracing)   # flushes buffered traces; blocking, so off the event loop
 
 # ── Routes ────────────────────────────────────────────────────────────────────
 @app.get("/")
