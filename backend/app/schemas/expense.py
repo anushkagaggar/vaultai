@@ -80,3 +80,25 @@ class ExpenseDraft(BaseModel):
 
 class ExpenseParseOut(BaseModel):
     drafts: list[ExpenseDraft]
+
+
+class CategorySuggestRequest(BaseModel):
+    """An expense description to suggest a category for (POST /expenses/suggest-category). The same 255-character
+    limit as Expense.description."""
+    text: str = Field(min_length=1, max_length=255)
+
+    @field_validator("text")
+    @classmethod
+    def not_blank(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("Text cannot be empty")
+        return v
+
+
+class CategorySuggestOut(BaseModel):
+    """V8 app/ml/category_model.py's answer. needs_review: the model is unsure, ask instead of pre-filling."""
+    category: str
+    confidence: Optional[float] = None      # a local model's probability; null for the LLM and the keyword map
+    source: str                             # llm | finetuned | embed_lr | keyword
+    needs_review: bool

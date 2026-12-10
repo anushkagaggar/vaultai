@@ -169,6 +169,15 @@ def _start_shadow(name: str, text: str, shown: str, review_threshold: float) -> 
     task.add_done_callback(_shadow_tasks.discard)
 
 
+def suggest_dict(suggestion: Suggestion) -> dict:
+    """The fields the API returns. fallback_reason stays server-side (logged), it is not for the user."""
+    if suggestion.fallback_reason:
+        logger.info("category suggestion from %s: %s", suggestion.source, suggestion.fallback_reason)
+    data = suggestion.as_dict()
+    data.pop("fallback_reason")
+    return data
+
+
 # ---------------------------------------------------------------- the entry point
 async def suggest(text: str) -> Suggestion:
     """A category for one expense description. Never raises for a model failure: the keyword map answers last."""

@@ -177,3 +177,32 @@ async def test_finetuned_model_folder_comes_from_the_hub_repo_when_set(monkeypat
     monkeypatch.delenv("CATEGORY_MODEL_REVISION", raising=False)
     assert category_finetuned.model_dir() == tmp_path
     assert seen == {"repo_id": "someone/vaultai-category", "token": "hf_test", "revision": None}
+
+
+# ---------------------------------------------------------------- POST /expenses/suggest-category
+async def test_suggest_category_requires_login():
+    from test_bills_api import api
+    async with api() as client:
+        response = await client.post("/expenses/suggest-category", json={"text": "Zomato"})
+    assert response.status_code in (401, 403)
+
+
+async def test_suggest_category_answers_and_hides_the_fallback_reason(monkeypatch):
+    from test_bills_api import api, new_user
+    llm_answers(monkeypatch, error=LLMError("down"))
+    local_models(monkeypatch, finetuned=FakeLocal("Utilities", 0.8765))
+    async with api() as client:
+        headers = await new_user(client)
+        response = await client.post("/expenses/suggest-category", json={"text": "  bijli ka bill "}, headers=headers)
+    assert response.status_code == 200, response.text
+    assert response.json() == {"category": "Utilities", "confidence": 0.8765, "source": "finetuned",
+                               "needs_review": False}
+
+
+@pytest.mark.parametrize("body", [{}, {"text": ""}, {"text": "   "}, {"text": "x" * 256}, {"text": 5}])
+async def test_suggest_category_validates_its_input(body):
+    from test_bills_api import api, new_user
+    async with api() as client:
+        headers = await new_user(client)
+        response = await client.post("/expenses/suggest-category", json=body, headers=headers)
+    assert response.status_code == 422

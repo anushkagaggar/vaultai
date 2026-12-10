@@ -6,7 +6,9 @@ from app.database import get_db
 from app.middleware.auth import get_current_user
 from app.models.expense import Expense
 from app.models.user import User
-from app.schemas.expense import ExpenseCreate, ExpenseOut, ExpenseParseOut, ExpenseParseRequest
+from app.schemas.expense import (CategorySuggestOut, CategorySuggestRequest, ExpenseCreate, ExpenseOut, ExpenseParseOut,
+                                 ExpenseParseRequest)
+from app.ml import category_model
 from app.middleware.ratelimit import rate_limited
 from app.services.expense_parser import ParseFailed, parse_expenses
 from app.tools import queries
@@ -113,6 +115,18 @@ async def parse_expense_text(
     except ParseFailed as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     return ExpenseParseOut(drafts=drafts)
+
+
+@router.post("/suggest-category", response_model=CategorySuggestOut)
+async def suggest_category(
+    body: CategorySuggestRequest,
+    current_user: User = Depends(get_current_user),
+    _: None = Depends(rate_limited(60)),
+):
+    """Suggest one of the 7 categories for an expense description (V8). Nothing is saved; the form shows it and the
+    user keeps or changes it. Always answers: the LLM first, the local model if it fails, the keyword map last.
+    Not traced in Langfuse: the form calls it as the user types, which would bury the useful traces."""
+    return CategorySuggestOut(**category_model.suggest_dict(await category_model.suggest(body.text)))
 
 
 @router.put("/{expense_id}", response_model=ExpenseOut)
