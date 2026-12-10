@@ -10,6 +10,10 @@ class ExpenseCreate(BaseModel):
     description: Optional[str] = Field(None, max_length=255)
     expense_date: Optional[date] = None
     extra_data: Optional[Dict[str, Any]] = None
+    # V8: the category the form suggested (POST /expenses/suggest-category). Not stored on the expense; when the user
+    # picked something else, the create route records the correction in category_feedback.
+    predicted_category: Optional[str] = Field(None, max_length=100)
+
     @field_validator("category", "description", mode="before")
     @classmethod
     def clean_text(cls, v):
@@ -22,6 +26,14 @@ class ExpenseCreate(BaseModel):
             raise ValueError("Field cannot be empty")
 
         return v
+
+    @field_validator("predicted_category", mode="before")
+    @classmethod
+    def optional_text(cls, v):
+        if v is None:
+            return None
+        v = str(v).strip()
+        return v or None
 
 
 

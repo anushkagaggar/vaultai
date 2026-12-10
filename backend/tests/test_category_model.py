@@ -206,3 +206,48 @@ async def test_suggest_category_validates_its_input(body):
         headers = await new_user(client)
         response = await client.post("/expenses/suggest-category", json=body, headers=headers)
     assert response.status_code == 422
+
+
+# ---------------------------------------------------------------- POST /expenses records form overrides
+async def _create_and_read_feedback(expenses: list[dict]):
+    from sqlalchemy import select
+
+    from app.models.bill import CategoryFeedback
+    from test_bills_api import api, db_session, new_user
+    async with api() as client:
+        headers = await new_user(client)
+        me = (await client.get("/me", headers=headers)).json()["id"]
+        responses = [await client.post("/expenses/", json=body, headers=headers) for body in expenses]
+    async with db_session() as session:
+        rows = (await session.execute(select(CategoryFeedback).where(CategoryFeedback.user_id == me)
+                                      .order_by(CategoryFeedback.id))).scalars().all()
+    return responses, [(r.text, r.predicted, r.final, r.source, r.bill_id) for r in rows]
+
+
+async def test_an_overridden_suggestion_is_recorded_for_the_next_fine_tune():
+    responses, rows = await _create_and_read_feedback([
+        {"amount": 450, "category": "Entertainment", "description": " Zomato party ", "predicted_category": "food"},
+    ])
+    assert responses[0].status_code == 201, responses[0].text
+    assert "predicted_category" not in responses[0].json()          # never stored on the expense itself
+    assert responses[0].json()["category"] == "entertainment"
+    assert rows == [("Zomato party", "Food", "Entertainment", "form", None)]
+
+
+async def test_kept_missing_or_unusable_suggestions_record_nothing():
+    responses, rows = await _create_and_read_feedback([
+        {"amount": 100, "category": "Food", "description": "Swiggy", "predicted_category": "FOOD"},      # kept
+        {"amount": 100, "category": "Food", "description": "Swiggy"},                                     # no suggestion
+        {"amount": 100, "category": "Food", "description": "Swiggy", "predicted_category": "   "},        # blank
+        {"amount": 100, "category": "Food", "description": "Swiggy", "predicted_category": "Groceries"},  # not one of 7
+        {"amount": 100, "category": "Food", "predicted_category": "Shopping"},                            # no text
+    ])
+    assert [r.status_code for r in responses] == [201] * 5, [r.text for r in responses]
+    assert rows == []
+
+
+async def test_an_overlong_suggestion_is_rejected():
+    responses, _ = await _create_and_read_feedback([
+        {"amount": 100, "category": "Food", "description": "Swiggy", "predicted_category": "x" * 101},
+    ])
+    assert responses[0].status_code == 422

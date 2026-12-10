@@ -4,6 +4,8 @@ from datetime import date
 from typing import Optional
 from app.database import get_db
 from app.middleware.auth import get_current_user
+from app.core.categories import category_key, is_known_category, normalize_category
+from app.models.bill import CategoryFeedback
 from app.models.expense import Expense
 from app.models.user import User
 from app.schemas.expense import (CategorySuggestOut, CategorySuggestRequest, ExpenseCreate, ExpenseOut, ExpenseParseOut,
@@ -97,6 +99,19 @@ async def create_expense(
     )
 
     db.add(new_expense)
+
+    # V8: the user changed the suggested category -> a training row for the next fine-tune (same rule as bill confirm).
+    predicted = expense.predicted_category
+    if (expense.description and predicted and is_known_category(predicted)
+            and category_key(predicted) != category_key(expense.category)):
+        db.add(CategoryFeedback(
+            user_id=current_user.id,
+            text=expense.description[:255],
+            predicted=normalize_category(predicted),
+            final=expense.category,
+            source="form",
+        ))
+
     await db.commit()
     await db.refresh(new_expense)
 
