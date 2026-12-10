@@ -185,13 +185,13 @@ def test_the_default_encoder_reuses_the_apps_embedder():
 
 # ---------------------------------------------------------------- hybrid threshold and suite
 def test_threshold_table_counts_rows_sent_and_estimates_the_hybrid():
-    from training.category import baseline_embed_lr as b
+    from training.category import thresholds as b
     table = b.threshold_table([0.9, 0.9, 0.4, 0.4], [True, False, True, False], llm_accuracy=1.0, grid=(0.5,))
     assert table == [{"threshold": 0.5, "llm_share": 0.5, "kept_accuracy": 0.5, "hybrid_estimate": 0.75}]
 
 
 def test_choose_threshold_takes_the_lowest_that_reaches_the_target():
-    from training.category import baseline_embed_lr as b
+    from training.category import thresholds as b
     table = [{"threshold": 0.4, "hybrid_estimate": 0.90}, {"threshold": 0.6, "hybrid_estimate": 0.94},
              {"threshold": 0.8, "hybrid_estimate": 0.96}]
     assert b.choose_threshold(table, target=0.93)["threshold"] == 0.6
@@ -225,3 +225,36 @@ def test_hybrid_sends_only_unsure_rows_to_the_llm(tiny_model, monkeypatch):
 def test_hybrid_refuses_to_record_over_the_llm_recordings():
     with pytest.raises(RuntimeError, match="category_llm"):
         load_suite("category_hybrid")(SimpleNamespace(llm_mode="record"))
+
+
+# ---------------------------------------------------------------- rung 4
+def test_finetune_script_label_list_is_the_apps():
+    from training.category import train_finetune
+    assert train_finetune.CATEGORIES == CATEGORIES
+
+
+def test_finetune_macro_f1_matches_the_eval_definition():
+    from evals import metrics
+    from training.category import train_finetune
+    y_true, y_pred = [0, 0, 1, 1, 2], [0, 1, 1, 1, 0]
+    table = metrics.per_class(y_true, y_pred, [0, 1, 2, 3, 4, 5, 6])
+    assert train_finetune.macro_f1(y_true, y_pred) == pytest.approx(metrics.macro_f1(table))
+
+
+def test_finetune_config_has_every_setting_the_script_reads():
+    from training.category import train_finetune
+    config = train_finetune.load_config(train_finetune.HERE / "configs" / "finetune.yaml")
+    assert {"base_model", "max_length", "epochs", "patience", "batch_size", "learning_rate", "weight_decay",
+            "warmup_ratio", "class_weights", "seed"} <= set(config)
+
+
+def test_missing_finetuned_model_says_how_to_train(tmp_path):
+    from app.ml import category_finetuned
+    with pytest.raises(category_finetuned.ModelNotTrained, match="train_finetune"):
+        category_finetuned.load(tmp_path)
+
+
+def test_hybrid_rejects_an_unknown_local_model(monkeypatch):
+    monkeypatch.setenv("CATEGORY_HYBRID_LOCAL", "nope")
+    with pytest.raises(RuntimeError, match="embed_lr, finetuned"):
+        load_suite("category_hybrid")(SimpleNamespace(llm_mode="replay"))

@@ -8,7 +8,8 @@ Goal: given an expense description ("Zomato dinner", "doodh wala", "बिजल
 | 1 | keyword map | `app/ml/category_rules.py` | `python -m evals.run --suite category_keyword` |
 | 2 | few-shot LLM | `app/ml/category_llm.py` | `python -m evals.run --suite category_llm --replay` |
 | 3 | frozen MiniLM embeddings + logistic regression | `app/ml/category_embed_lr.py`, `baseline_embed_lr.py` here | `python -m evals.run --suite category_embed_lr` |
-| 4 | fine-tuned MiniLM | later | later |
+| 4 | fine-tuned multilingual MiniLM | `app/ml/category_finetuned.py`, `train_finetune.py` here | `python -m evals.run --suite category_finetuned` |
+| hybrid | a local rung, LLM below a confidence threshold | `evals/suites/category_hybrid.py` | `python -m evals.run --suite category_hybrid --replay` (`CATEGORY_HYBRID_LOCAL=embed_lr\|finetuned`) |
 
 Promotion rule: a local rung (3 or 4) replaces rung 2 if macro-F1 >= 0.92 and within 3 points of rung 2.
 
@@ -31,7 +32,10 @@ Promotion rule: a local rung (3 or 4) replaces rung 2 if macro-F1 >= 0.92 and wi
 4. Optional, your own data: `python -m training.category.prepare_data --export --email <your login email>` writes
    `data/private/export.csv` (git-ignored, long numbers and emails removed).
 5. `python -m training.category.prepare_data`: merge, clean, de-duplicate, split. Prints rows per category.
-6. `python -m training.category.baseline_embed_lr`: trains rung 3 and prints its test scorecard.
+6. `python -m training.category.baseline_embed_lr`: trains rung 3 and prints its test scorecard
+   (`--encoder paraphrase-multilingual-MiniLM-L12-v2` for rung 3b).
+7. Rung 4: `python -m training.category.train_finetune` (CPU, about 5 minutes) or `notebooks/category_finetune_colab.ipynb`
+   on a free Colab GPU. Settings live in `configs/finetune.yaml`. Then `python -m evals.run --suite category_finetuned`.
 
 ## Reading the rung 3 output
 
@@ -49,4 +53,5 @@ Promotion rule: a local rung (3 or 4) replaces rung 2 if macro-F1 >= 0.92 and wi
 |---|---|---|
 | `data/synthetic.csv` | yes | reviewed synthetic rows |
 | `data/private/` | no | your export, `train.csv`, `val.csv` |
-| `artifacts/embed_lr/` | no | `model.joblib`, `labels.json`, `metrics.json` |
+| `artifacts/embed_lr*/` | no | `model.joblib`, `labels.json`, `metrics.json` |
+| `artifacts/finetuned/` | no | transformers model, tokenizer, `vaultai.json` (labels, threshold, config, history) |

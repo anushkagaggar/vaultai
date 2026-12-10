@@ -1,0 +1,13 @@
+# V8 rung 4: fine-tune a sentence encoder with a classification head (training/category/train_finetune.py).
+# Every number that changes a run lives here, so a run can be repeated exactly and two runs compared.
+
+base_model: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2   # reads Devanagari; rung 3b's encoder
+max_length: 32          # tokens per description; descriptions are 1-6 words, so 32 is plenty
+epochs: 8               # passes over the training rows (the best epoch on validation is kept)
+patience: 2             # stop after this many epochs without a better validation macro-F1
+batch_size: 32
+learning_rate: 5.0e-5   # small: the pre-trained weights should move a little, not be overwritten
+weight_decay: 0.01      # a mild pull towards small weights (regularisation)
+warmup_ratio: 0.1       # the learning rate rises over the first 10% of steps, then falls linearly to 0
+class_weights: true     # a rare category counts as much as a common one in the loss
+seed: 42
