@@ -38,12 +38,15 @@ expense_parse:
 # about one row (or one of the 73 items) under the baseline, as for expense_parse.
 #   v1 prompt, 2026-12-10: rows 96.4% (27/28); total, date, merchant, items, first-try JSON 100%; currency 96.4%
 #   (b022: a $ bill came back without a currency, so it was treated as rupees).
+#   v2 prompt, 2026-12-10: every metric 100% (28/28).  <- gated
+#   100% means this synthetic set no longer separates good from bad prompts; harder rows (photos, handwriting,
+#   real bills) are what will move these numbers next.
 bill_extract:
-  row_accuracy: 0.92
+  row_accuracy: 0.96
   total_accuracy: 0.96
   date_accuracy: 0.96
   merchant_accuracy: 0.96
-  currency_accuracy: 0.92
+  currency_accuracy: 0.96
   item_recall: 0.98
   item_precision: 0.98
   json_first_try: 0.96

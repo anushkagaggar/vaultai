@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 from collections import defaultdict
 from datetime import date, timedelta
 from typing import Optional
@@ -49,6 +50,25 @@ TOTAL_TOLERANCE_ABS = 1.0       # rupees
 TOTAL_TOLERANCE_REL = 0.01      # 1% of the bill total
 
 TAX_LINE_DESCRIPTION = "Taxes and charges"
+
+
+# Currency printed on a bill. Used only as a backstop for the model (see currency_in_text).
+_RUPEE_MARKERS = re.compile(r"₹|\bRs\b|\bINR\b|\brupees?\b", re.IGNORECASE)
+_FOREIGN_MARKERS = {
+    "USD": re.compile(r"\$|\bUSD\b"),
+    "EUR": re.compile(r"€|\bEUR\b"),
+    "GBP": re.compile(r"£|\bGBP\b"),
+    "AED": re.compile(r"\bAED\b|\bDhs?\b"),
+}
+
+
+def currency_in_text(text: str) -> Optional[str]:
+    """The foreign currency a bill's text is clearly in: exactly one foreign symbol/code and no rupee
+    marker. None when it is rupees, unclear, or there is no text (photos)."""
+    if not text or _RUPEE_MARKERS.search(text):
+        return None
+    found = [code for code, marker in _FOREIGN_MARKERS.items() if marker.search(text)]
+    return found[0] if len(found) == 1 else None
 
 
 class ExtractionFailed(Exception):
@@ -144,6 +164,13 @@ async def extract_bill(content: BillContent, today: Optional[date] = None) -> Bi
             raise ExtractionFailed(
                 "The bill's details could not be read reliably. Try a clearer file, or add the expense manually."
             )
+
+    # Backstop: a bill printed in dollars must never be saved as rupees because the model left the
+    # currency out (eval b022). Only when the text is unambiguous; the model's other answers stand.
+    printed = currency_in_text(content.text)
+    if printed and (bill.currency is None or bill.currency.strip().upper() == "INR"):
+        logger.info("bill currency set to %s from the bill text (model said %r)", printed, bill.currency)
+        bill = bill.model_copy(update={"currency": printed})
 
     return build_draft(bill, today, source=content.source)
 

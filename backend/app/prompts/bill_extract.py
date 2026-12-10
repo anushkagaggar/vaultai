@@ -3,14 +3,25 @@
 HISTORY
   bill_extract.v1  2026-12-10  V5 prompt, moved here word for word from services/bill_extractor.py
                                (text and vision variants, the repair request and the <bill> fence).
+                               Eval 2026-12-10 (28 synthetic text bills): rows 96.4%; only miss b022, a $ bill
+                               with no currency, which would have been saved as rupees.
+  bill_extract.v2  2026-12-10  - currency rule: the symbol or code on the bill decides ($ is USD, ...);
+                               - <bill> and </bill> are removed from the bill text in code, so a document cannot
+                                 close its own fence (v1 held against it, but the expense prompt did not);
+                               - code backstop in services/bill_extractor.py: one foreign currency printed
+                                 and no rupee marker -> that currency, whatever the model said.
+                               Eval 2026-12-10: every metric 100% (28/28).
 """
 from __future__ import annotations
 
+import re
 from datetime import date
 
 from app.core.categories import CATEGORIES, DEFAULT_CATEGORY
 
-VERSION = "bill_extract.v1"
+VERSION = "bill_extract.v2"
+
+_FENCE = re.compile(r"<\s*/?\s*bill\s*>", re.IGNORECASE)
 
 VISION_USER_TEXT = "Extract the bill shown below."
 
@@ -49,15 +60,21 @@ Rules:
 {reading}- "items" are the goods or services purchased. Do NOT list subtotal, tax, GST, service charge, discount, delivery fee or total lines as items.
 - "amount" is the line's total price (quantity already applied) as a plain number: no currency symbol, no thousands separators.
 - "total" is the final amount paid (the grand total), as a plain number.
+- "currency" comes from the symbol or code printed on the bill: ₹, Rs or INR is "INR", $ is "USD", € is "EUR", £ is "GBP", AED or Dhs is "AED". Use null only when no currency is shown at all.
 - "category" must be exactly one of: {categories}. Use "{DEFAULT_CATEGORY}" if unsure.
 - Dates in India are day-first: 03/04/2025 means 3 April 2025. Output dates as YYYY-MM-DD. Today is {today.isoformat()}.
 - If a value is missing or unreadable use null. Never guess or invent numbers.
 - If it is not a bill or receipt, return {{"merchant": null, "bill_date": null, "currency": null, "total": null, "items": []}}."""
 
 
+def clean_bill_text(text: str) -> str:
+    """Remove anything that looks like a <bill> or </bill> tag, so the document cannot close its fence."""
+    return _FENCE.sub(" ", text)
+
+
 def user_text(text: str) -> str:
     """The bill's text, fenced as untrusted data."""
-    return f"<bill>\n{text}\n</bill>"
+    return f"<bill>\n{clean_bill_text(text)}\n</bill>"
 
 
 def repair_after_vision(problem: str, earlier_reply: str) -> str:
