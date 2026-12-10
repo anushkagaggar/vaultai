@@ -1193,6 +1193,15 @@ Fetch a stored plan, or only its execution trace.
 
 ## ✨ Features
 
+### Category Classifier (V8)
+- ✅ A suggested category on the dashboard form while you type, on the chat confirm card and on every bill line
+- ✅ Always answers: few-shot LLM first, fine-tuned multilingual MiniLM when the LLM fails, keyword map last
+- ✅ Unsure suggestions outlined in amber; the user always has the last word
+- ✅ Every changed suggestion stored in `category_feedback` as training data for the next fine-tune
+- ✅ Four-rung ladder measured on one 211-row test set, with a model card and the training pipeline in the repo
+- ✅ Model hosted in a private Hugging Face repo, pinned to a commit; shadow mode for trying a candidate safely
+- ✅ Read-only dry-run report of how existing expenses would be categorised
+
 ### LLM Evals (V7)
 - ✅ Five eval suites with labelled datasets and a scorecard per suite
 - ✅ Record and replay: CI scores the AI with no network and no API key
@@ -1263,6 +1272,8 @@ Fetch a stored plan, or only its execution trace.
 **User feedback (V7):** a vote becomes the Langfuse score `user_feedback` (1 helpful, 0 not) on the trace that produced the answer; a changed vote overwrites the same score. The comment is redacted and is not sent when `LANGFUSE_CAPTURE_CONTENT=false`. The `/feedback` requests themselves are not traced.
 
 **Eval runs (V7):** MLflow (local Docker, `--mlflow`), one experiment per suite (`vaultai-evals/<suite>`).
+
+**Category suggestions (V8):** `POST /expenses/suggest-category` is deliberately not traced (the form calls it as the user types, which would bury the useful traces); the LLM call inside it is still counted in the LLM metrics as node `category_llm`. Which model answered, how often the fallback was needed, and shadow agreement are Prometheus metrics, so watch them locally. On the Space, a failed model load is logged as `category model finetuned could not load: ...`.
 
 ---
 
@@ -1344,6 +1355,7 @@ NEXT_PUBLIC_API_URL=http://localhost:8000
 - CORS: `allow_origins=["http://localhost:3000", "https://*.vercel.app"]`
 - The frontend strips trailing slashes (`apiFetch`) to avoid an nginx 301 → CORS preflight failure
 - The Space disk is ephemeral and there is one worker: that is why the in-memory fallbacks exist and why nothing is stored on disk
+- V8: the fine-tuned category model is not in the image. It is downloaded from the private repo `CATEGORY_MODEL_REPO` at `CATEGORY_MODEL_REVISION` with a read-only `HF_TOKEN` on its first use after each restart (~470 MB, about 30 s), and only when the LLM fails. Without these settings the fallback is the keyword map
 
 ---
 
@@ -1370,6 +1382,38 @@ Server-side intent classification, `GET /plans/{id}` and trace, Strategy Lab wit
 ---
 
 ## 🚧 Challenges & Solutions
+
+### V8 Challenges (Category Classifier)
+
+#### **A. The cheap answer was already the best one**
+- **Problem:** The few-shot LLM scored 96.3% macro-F1 before any training started. The original rule ("the fine-tune ships only if it beats the best simpler rung by 3 points") would have needed about 99%.
+- **Solution:** The rule was rewritten before the local models were trained: a local model replaces the LLM only at macro-F1 ≥ 0.92 and within 3 points, because it is free, fast and offline. None passed, so the fine-tuned model became the fallback instead of the primary. That is still a real gain: it replaces a 36.9% keyword map whenever the LLM is down.
+
+#### **B. An English model could not read Hindi**
+- **Problem:** Rung 3 with `all-MiniLM-L6-v2` got 21% of the Devanagari test rows right. Its uncased BERT tokenizer turns most Hindi script into unknown tokens.
+- **Solution:** Switching to `paraphrase-multilingual-MiniLM-L12-v2` (one `--encoder` flag) raised Devanagari to 85.7%, and the fine-tune started from it. Lesson: check what the tokenizer does to your text before blaming the data.
+
+#### **C. Wrong labels in the training data**
+- **Problem:** The first rung 3 run scored 76.1%. Spot checks found synthetic rows such as "water bill March" labelled Other and invented merchants.
+- **Solution:** A full review of the 1,663 rows corrected 63 labels and dropped 78. The same model went to 81.7% with no other change: the largest single gain short of fine-tuning.
+
+#### **D. Validation promised more than the test set gave**
+- **Problem:** The confidence threshold for "local model first, LLM when unsure" was chosen on validation, which promised 93.1%; the test set gave 91.0%. Validation is synthetic like the training data, and the hand-written test set is harder. A 92.9% result appeared once, but its threshold had been read off the test set, so it was thrown away.
+- **Solution:** Thresholds and model choices are made on validation only, and the test score is reported as it comes. The same rule settled the Colab run: it scored one test row better than the CPU run, but validation was a tie (0.9407 vs 0.9409), so the CPU model ships.
+
+#### **E. Confident and wrong**
+- **Problem:** The fine-tuned model is just as confident when it is wrong (median 0.82) as when it is right (0.84), so "use the local model when it is sure" sent nothing to the LLM and fixed nothing.
+- **Solution:** It is used as a fallback, not as a router, and the model card says so. `needs_review` is still shown, but it is not relied on.
+
+#### **F. Wiring it in without new costs or new noise**
+- **Problem:** Asking the classifier about every parsed sentence or bill line would add an LLM call per item, and it would change the recorded bill eval.
+- **Solution:** Chat parsing and bill reading keep their own model's category and call the classifier only for a missing or off-list category, which before V8 became "Other" without warning. For bills the fill-in runs in the upload route, after `extract_bill`, so the `bill_extract` eval and its recordings are unchanged.
+
+#### **G. Smaller problems**
+- **No `accelerate`:** the Hugging Face `Trainer` needs it, so rung 4 uses a plain PyTorch loop (AdamW, warmup, class weights, early stopping). This is also easier to read when learning.
+- **Windows console and Hindi:** printing Devanagari crashed on cp1252 consoles. The scripts now replace characters they cannot print, and CSVs are written as UTF-8 with a BOM so Excel shows Hindi.
+- **Colab downloads:** `files.download()` silently fails for a 416 MB zip. The Files panel or Google Drive works.
+- **CI and git-ignored models:** suites that need a trained model run by name only, so `--suite all` in CI does not fail for a model that is not committed.
 
 ### V7 Challenges (LLM Evals)
 
