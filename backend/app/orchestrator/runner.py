@@ -18,6 +18,7 @@ from app.analytics.trends import build_trends_report
 from app.rag.retriever import retrieve_context
 from app.llm.client import generate_explanation
 from app.prompts import insight as insight_prompt
+from app.observability import tracing
 from app.validation.diagnostic import build_validation_report
 from app.validation.decision import decide, explain_decision, ExecutionDecision
 from app.insights.artifact_service import create_artifact_from_execution
@@ -415,6 +416,7 @@ class InsightRunner:
             prompt_template_version=self.PROMPT_VERSION,
             status=State.LOCKED,
             started_at=datetime.utcnow(),
+            trace_id=tracing.current_trace_id(),
         )
 
         try:

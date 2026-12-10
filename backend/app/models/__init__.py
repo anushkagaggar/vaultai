@@ -8,3 +8,4 @@ from app.models.execution import InsightExecution
 from app.models.plan import Plan
 from app.models.rag_document import RagDocument
 from app.models.bill import BillUpload, CategoryFeedback
+from app.models.feedback import Feedback

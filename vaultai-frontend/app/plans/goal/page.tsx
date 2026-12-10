@@ -8,6 +8,7 @@ import GraphExecutionTrace from '../../components/GraphExecutionTrace';
 import AssumptionsBlock from '../../components/AssumptionsBlock';
 import { formatIndianCurrency, getRelativeTime } from '../../../lib/planUtils';
 import { getPlan, ApiError } from '../../../lib/backend';
+import FeedbackThumbs from '../../components/FeedbackThumbs';
 
 interface RawPlan {
   plan_id:            number | null;
@@ -258,6 +259,7 @@ function GoalPlanContent() {
           <div style={{ background: '#1A1D27', border: '1px solid #2E3248', borderRadius: 12, padding: 24 }}>
             <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 99, background: 'rgba(99,102,241,0.15)', color: '#A5B4FC', fontWeight: 600 }}>AI Narration</span>
             <p style={{ fontSize: 14, color: '#CBD5E1', margin: '12px 0 0', lineHeight: 1.7 }}>{plan.explanation}</p>
+            <FeedbackThumbs targetType="plan" targetId={plan.plan_id} />
           </div>
         )}
 

@@ -2,6 +2,7 @@ import Link from "next/link";
 import ConfidenceMeter from "./ConfidenceMeter";
 import { StatusBadge } from "./StatusBadge";
 import { ExplanationBlock } from "./ExplanationBlock";
+import FeedbackThumbs from "./FeedbackThumbs";
 
 interface InsightCardProps {
   insight: {
@@ -93,6 +94,9 @@ export default function InsightCard({ insight }: InsightCardProps) {
       {/* Explanation */}
       <div style={{ marginBottom: 20 }}>
         <ExplanationBlock summary={data?.summary ?? null} degraded={degraded} />
+        {!degraded && data?.summary && (
+          <FeedbackThumbs targetType="insight" targetId={insight.artifact_id} />
+        )}
       </div>
 
       {/* Divider */}

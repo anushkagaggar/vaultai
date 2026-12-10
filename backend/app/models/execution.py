@@ -45,3 +45,4 @@ class InsightExecution(Base):
     step_failed = Column(String(50))
 
     llm_output = Column(Text)
+    trace_id = Column(String(32), nullable=True)   # Langfuse trace that ran it (feedback joins on it)

@@ -208,6 +208,43 @@ def reset() -> None:
     _client, _resolved, _injected = None, False, None
 
 
+def current_trace_id() -> Optional[str]:
+    """The Langfuse trace id of the request being handled, or None when tracing is off. Stored on plans and
+    insight executions, so feedback given later can be attached to the trace that produced the answer."""
+    client = get_client()
+    if client is None:
+        return None
+    try:
+        return client.get_current_trace_id() or None
+    except Exception:
+        logger.debug("could not read the current trace id", exc_info=True)
+        return None
+
+
+def score_feedback(trace_id: str, score_id: str, positive: bool, comment: Optional[str]) -> bool:
+    """Send a user's thumbs up/down to Langfuse as the BOOLEAN score "user_feedback" on `trace_id`.
+
+    score_id is stable per (user, answer), so changing a vote overwrites the score instead of adding one.
+    The comment is redacted, and left out entirely when LANGFUSE_CAPTURE_CONTENT=false. Never raises.
+    """
+    client = get_client()
+    if client is None or not trace_id:
+        return False
+    try:
+        client.create_score(
+            name="user_feedback",
+            value=1 if positive else 0,
+            data_type="BOOLEAN",
+            trace_id=trace_id,
+            score_id=score_id,
+            comment=redact(comment)[:_MAX_TEXT_CHARS] if comment and capture_content() else None,
+        )
+        return True
+    except Exception:
+        logger.warning("could not send feedback score to Langfuse", exc_info=True)
+        return False
+
+
 # ---------------------------------------------------------------------------
 # SafeSpan: a context manager that can never raise because of the SDK
 # ---------------------------------------------------------------------------

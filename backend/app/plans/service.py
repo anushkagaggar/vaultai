@@ -40,6 +40,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.models.plan import Plan
+from app.observability import tracing
 from app.agents.State import ValidationStatus
 
 logger = logging.getLogger(__name__)
@@ -159,6 +160,7 @@ async def persist_plan(state: dict, db: AsyncSession) -> dict:
         graph_trace        = state.get("graph_trace", []),
         audit_payload      = final_audit,
         confidence         = confidence,
+        trace_id           = tracing.current_trace_id(),
     )
 
     try:

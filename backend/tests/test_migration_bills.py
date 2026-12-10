@@ -68,12 +68,13 @@ def columns(conn, table="bill_uploads"):
     return {c["name"] for c in sa.inspect(conn).get_columns(table)}
 
 
-def test_history_has_one_head_and_it_is_the_drop_ocr_migration():
+def test_history_has_one_head_and_the_bill_migrations_are_in_order():
     script = ScriptDirectory.from_config(Config(str(BACKEND / "alembic.ini")))
 
-    assert script.get_heads() == ["c7e2f4a91b08"]
-    newest = [revision.revision for revision in script.walk_revisions()][:3]
-    assert newest == ["c7e2f4a91b08", "a4c91d7e5b32", "e3b7a1c94d20"]
+    assert len(script.get_heads()) == 1                  # the head itself is checked in test_migration_feedback.py
+    order = [revision.revision for revision in script.walk_revisions()]
+    at = order.index("c7e2f4a91b08")
+    assert order[at:at + 3] == ["c7e2f4a91b08", "a4c91d7e5b32", "e3b7a1c94d20"]
 
 
 def test_upgrade_creates_exactly_the_tables_the_models_declare(connection):
