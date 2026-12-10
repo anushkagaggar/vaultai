@@ -10,3 +10,7 @@ pytest==9.0.2
 
 # evals: reading thresholds.yaml for the gate
 pyyaml
+
+# evals: logging runs to the MLflow server (evals/tracking.py, --mlflow). The skinny client is enough to talk to
+# the server in ops/docker-compose.yml; keep the version in step with that image.
+mlflow-skinny==3.11.1
