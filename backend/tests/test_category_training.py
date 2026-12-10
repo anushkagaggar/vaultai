@@ -2,6 +2,7 @@
 embed+LR predictor (tiny fixture model, fake embedder: no MiniLM download) and its eval suite. No network."""
 from __future__ import annotations
 
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -258,3 +259,65 @@ def test_hybrid_rejects_an_unknown_local_model(monkeypatch):
     monkeypatch.setenv("CATEGORY_HYBRID_LOCAL", "nope")
     with pytest.raises(RuntimeError, match="embed_lr, finetuned"):
         load_suite("category_hybrid")(SimpleNamespace(llm_mode="replay"))
+
+
+# ---------------------------------------------------------------- publish_model.py (no network)
+def _model_folder(tmp_path, **meta_overrides):
+    from app.core.categories import CATEGORIES
+    folder = tmp_path / "finetuned"
+    folder.mkdir()
+    meta = {"version": "finetuned.v1", "labels": list(CATEGORIES), "smoke_test": False, **meta_overrides}
+    (folder / "vaultai.json").write_text(json.dumps(meta), encoding="utf-8")
+    for name in ("config.json", "model.safetensors", "tokenizer.json"):
+        (folder / name).write_text("x", encoding="utf-8")
+    (folder / "finetuned.zip").write_text("x", encoding="utf-8")       # the Colab download is never uploaded
+    return folder
+
+
+def test_publish_lists_the_model_files_only(tmp_path):
+    from training.category import publish_model
+    files = publish_model.model_files(_model_folder(tmp_path))
+    assert [p.name for p in files] == ["config.json", "model.safetensors", "tokenizer.json", "vaultai.json"]
+
+
+@pytest.mark.parametrize("overrides, fragment", [
+    ({"labels": ["Food", "Other"]}, "differ"),
+    ({"smoke_test": True}, "smoke-test"),
+])
+def test_publish_refuses_a_wrong_model(tmp_path, overrides, fragment):
+    from training.category import publish_model
+    with pytest.raises(publish_model.PublishError, match=fragment):
+        publish_model.model_files(_model_folder(tmp_path, **overrides))
+
+
+def test_publish_refuses_an_untrained_folder(tmp_path):
+    from training.category import publish_model
+    with pytest.raises(publish_model.PublishError, match="vaultai.json"):
+        publish_model.model_files(tmp_path)
+
+
+def test_publish_never_uploads_to_a_public_repo():
+    from types import SimpleNamespace
+
+    from training.category import publish_model
+    created = []
+
+    class FakeApi:
+        def create_repo(self, **kwargs):
+            created.append(kwargs)
+
+        def model_info(self, repo):
+            return SimpleNamespace(private=False)
+
+    with pytest.raises(publish_model.PublishError, match="PUBLIC"):
+        publish_model.ensure_private_repo(FakeApi(), "someone/model")
+    assert created[0]["private"] is True
+
+
+def test_the_model_card_is_complete_and_has_no_personal_details():
+    from training.category import publish_model
+    card = publish_model.CARD.read_text(encoding="utf-8")
+    assert card.startswith("---\n") and "base_model: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2" in card
+    for section in ("## Training data", "## Evaluation", "## Known weaknesses", "## Retraining"):
+        assert section in card
+    assert "@" not in card

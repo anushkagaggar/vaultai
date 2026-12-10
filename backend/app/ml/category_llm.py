@@ -1,7 +1,8 @@
 """V8 rung 2: ask the LLM (few-shot prompt, app/prompts/category.py) for one category.
 
-Used by evals/suites/category_llm.py to measure the rung; not wired into the app. A reply that is not one of
-CATEGORIES is returned as Other with valid=False, so the eval can count how often the model breaks the format.
+The app's primary category model (through app/ml/category_model.py); evals/suites/category_llm.py measures it.
+A reply that is not one of CATEGORIES is returned as Other with valid=False, so the eval can count how often the
+model breaks the format (and category_model falls back to the next model).
 """
 from __future__ import annotations
 

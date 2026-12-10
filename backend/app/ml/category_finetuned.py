@@ -7,7 +7,7 @@ history). Where it comes from, first match wins:
                             HF cache with HF_TOKEN (read access). CATEGORY_MODEL_REVISION pins a commit or tag.
   default                   training/category/artifacts/finetuned/ (git-ignored)
 Same shape as the other rungs: predict(texts) -> [(category, probability)], plus .bundle, .version, .encoder, which
-evals/suites/category_hybrid.py reads. Not wired into the app yet.
+evals/suites/category_hybrid.py reads. In the app it is category_model.py's fallback (CATEGORY_FALLBACK).
 """
 from __future__ import annotations
 

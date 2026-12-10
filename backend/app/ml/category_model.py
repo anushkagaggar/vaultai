@@ -137,6 +137,14 @@ async def _ask(name: str, text: str, review_threshold: float) -> Suggestion:
     return Suggestion(category, round(probability, 4), name, probability < review_threshold)
 
 
+async def ask(name: str, text: str) -> Suggestion:
+    """One named model, with no fallback chain (reports and comparisons, e.g. scripts/recategorize.py). Raises if that
+    model cannot answer (ModelUnavailable, LLMError). Not counted in the app's metrics."""
+    if name not in MODELS:
+        raise ValueError(f"unknown model {name!r}: use one of {', '.join(MODELS)}")
+    return await _ask(name, " ".join((text or "").split()), config().review_threshold)
+
+
 def _record(model: str, role: str, seconds: float) -> None:
     try:                                    # metrics must never break a suggestion
         from app.observability import metrics
