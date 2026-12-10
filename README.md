@@ -8,15 +8,16 @@ app_file: app.py
 pinned: false
 ---
 
-# VaultAI V6 🔐
+# VaultAI V7 🔐
 
 **Intelligent Financial Strategy Platform — Track, Scan, Speak, Plan, Invest, Simulate**
 
-> V6 adds **Voice Chat**: speak an expense in Strategy Lab, check the text, and confirm an editable card before anything is saved. V5 added the **Bill Scanner**: upload a PDF, a photo or a handwritten bill, check what was read, and save it as expenses. It sits on the V4 operations layer (metrics, tracing, Redis, request IDs, one LLM gateway) and the V3 strategy product. V3 and V2 documentation is kept below.
+> V7 adds **LLM Evals**: every AI feature has a labelled test set and a score, CI fails a change that makes a score drop, runs are tracked in MLflow, and users can rate each AI answer with a thumbs up or down. V6 added **Voice Chat**: speak an expense in Strategy Lab, check the text, and confirm an editable card before anything is saved. V5 added the **Bill Scanner**: upload a PDF, a photo or a handwritten bill, check what was read, and save it as expenses. It sits on the V4 operations layer (metrics, tracing, Redis, request IDs, one LLM gateway) and the V3 strategy product. V3 and V2 documentation is kept below.
 
 ## 📋 Table of Contents
 
 - [Overview](#overview)
+- [What's New in V7 — LLM Evals](#whats-new-in-v7--llm-evals)
 - [What's New in V6 — Voice Chat](#whats-new-in-v6--voice-chat)
 - [What's New in V5 — Bill Scanner](#whats-new-in-v5--bill-scanner)
 - [What's New in V4 — Ops Foundation](#whats-new-in-v4--ops-foundation)
@@ -38,7 +39,7 @@ pinned: false
 
 ## 🎯 Overview
 
-VaultAI started as a secure expense ledger (V1), became a validated insight engine (V2), then a prescriptive strategy platform (V3) where a LangGraph agent turns your spending into budget, investment and goal plans. V4 made the backend measurable and resilient. V5 removes the typing: you scan a bill and VaultAI turns it into expenses you review first.
+VaultAI started as a secure expense ledger (V1), became a validated insight engine (V2), then a prescriptive strategy platform (V3) where a LangGraph agent turns your spending into budget, investment and goal plans. V4 made the backend measurable and resilient. V5 removes the typing: you scan a bill and VaultAI turns it into expenses you review first. V6 lets you speak an expense. V7 measures every AI feature, so a worse prompt or model is caught before it ships.
 
 ### Version History
 
@@ -50,6 +51,77 @@ VaultAI started as a secure expense ledger (V1), became a validated insight engi
 | V4 — Ops Foundation | [`v4.0.0`](https://github.com/anushkagaggar/vaultai/releases/tag/v4.0.0) | LLM gateway, metrics, tracing, Redis, request IDs |
 | V5 — Bill Scanner | [`v5.0.0`](https://github.com/anushkagaggar/vaultai/releases/tag/v5.0.0) | PDF / photo / handwritten bills → reviewed expenses |
 | V6 — Voice Chat | [`v6.0.0`](https://github.com/anushkagaggar/vaultai/releases/tag/v6.0.0) | Speak or type an expense → editable confirm card (Whisper + AI parsing) |
+| V7 — LLM Evals | [`v7.0.0`](https://github.com/anushkagaggar/vaultai/releases/tag/v7.0.0) | Labelled eval suites, LLM judge, CI score gates, MLflow tracking, feedback thumbs |
+
+---
+
+## 🧪 What's New in V7 — LLM Evals
+
+Before V7, "the AI works" meant trying a few messages by hand. V7 turns each AI feature into a **number**: a labelled set of inputs, the answers we expect, and a scorecard. A change to a prompt, a model or the code is measured before it ships, and CI fails it if a score drops.
+
+### Characteristics
+
+- **Five eval suites**, each with its own labelled dataset in `backend/evals/datasets/`:
+
+  | Suite | What it checks | Rows | Score now |
+  |---|---|---|---|
+  | `router` | Plan intent from a chat message (rule-based, no LLM): priorities, Hindi/Hinglish, negation, typos, words hidden inside other words | 118 | 100% (was 85.6%) |
+  | `expense_parse` | Sentence → expenses (V6): amount, category, date; includes prompt-injection rows | 62 | 98.4% of rows |
+  | `bill_extract` | Bill text → total, date, merchant, currency, items (V5); includes injection rows | 28 | 100% |
+  | `explanation` | Plan explanations: every number must come from the plan; invest text must never promise returns | 32 | 100% |
+  | `rag_groundedness` | Insight text checked claim by claim against its data by an **LLM judge**; injection and currency checks | 20 + 16 judge calibration | 95% grounded |
+
+- **Record and replay.** A live run (`--record`) calls Groq and saves every reply in `backend/evals/recorded/`, keyed by the exact request. A replay run (`--replay`) answers from those files: no network, no API key, the same score every time. `--record-missing` keeps the saved replies and records only new requests, so changing the judge re-scores the same answers.
+- **An LLM judge, measured itself.** `rag_groundedness` uses a larger model (`openai/gpt-oss-120b`, temperature 0) to check each claim. Calibration rows with known verdicts measure the judge (`judge_accuracy`); a judge rule change that breaks them fails the gate.
+- **Score gates.** `backend/evals/thresholds.yaml` holds a minimum for each metric, set about one row under today's score and explained in the file. `--gate` exits with an error when a metric is below its minimum.
+- **CI.** `.github/workflows/evals.yml` runs `pytest` and every suite in replay mode with `--gate` on each pull request and `dev-v*` push. A weekly or manual job runs the suites live against Groq (repository secret `GROQ_API_KEY`) to see whether the model's behaviour changed.
+- **Versioned prompts.** Prompts live in `backend/app/prompts/` (`expense_parse`, `bill_extract`, `explanation`, `insight`), each with a version string recorded on traces and eval runs.
+- **MLflow tracking (optional).** `--mlflow` logs one run per suite to the local MLflow server: model, prompt and judge versions, dataset hash, git commit, every metric, accuracy per tag, the gate result, and the scorecard and failures as files. Compare runs side by side at http://localhost:5000.
+- **Feedback thumbs.** "Was this helpful? 👍 👎" under every plan explanation (plan pages and the chat plan card) and every insight. A thumbs down asks "What was wrong?" (optional, 500 characters). Votes are stored in the `feedback` table (one per user and answer; voting again changes it) and sent to Langfuse as the score `user_feedback` on the trace that produced the answer.
+
+### What the evals found and fixed
+
+- **Router (85.6% → 100%).** Keywords matched inside other words ("sip" in "sipping", "invest" in "investigate"), "don't give me a full plan" picked the full plan, "my salary is 60k, allocate it across mutual funds" went to budget, Hinglish without English keywords and typos ("bugdet") fell through. Keywords now match whole words, a keyword right after a negation is skipped, Hindi and Hinglish words were added, salary and income became weak hints, and typos one letter off are matched as a last resort (marked `fuzzy_match`, medium confidence).
+- **Expense parsing (90.3% → 98.4%).** A message that closed the prompt's `<message>` tag turned 150 into 15000; "last saturday" and decimals were wrong. Prompt v2 strips angle brackets in code, resolves weekdays in code and keeps decimals.
+- **Bills.** A bill in dollars came back without a currency and would have been saved as rupees. Prompt v2 plus a code check now mark it USD.
+- **Insights (65% → 95% grounded).** The model read "90-day average above 30-day" as rising, obeyed an instruction planted in an uploaded document, and wrote amounts in dollars. Prompt v4 writes every fact as a finished sentence in code (directions, a 3% "about the same" band, top categories) and the model only joins them; the validator now checks percentages and forbids advice phrases and dollar amounts.
+
+### Pipeline
+
+```
+evals/datasets/<suite>.jsonl ──▶ evals/suites/<suite>.py ──▶ code under test (router, parser, extractor, explanation, insight)
+                                                                  │ LLM call via app/llm/gateway.py
+                                     --record: Groq, save reply ◀─┤
+                                     --replay: evals/recorded/ ◀──┘
+                                                │
+             (rag_groundedness) evals/judge.py: gpt-oss-120b checks each claim
+                                                │
+          metrics.py ──▶ report.py: scorecard + results.json ──▶ --gate: thresholds.yaml ──▶ exit 1 if below
+                                                └──▶ --mlflow: tracking.py ──▶ MLflow experiment vaultai-evals/<suite>
+
+Browser 👍/👎 ──▶ PUT /feedback/{plan|insight}/{id} ──▶ feedback table ──▶ Langfuse score "user_feedback" on the answer's trace
+```
+
+### Tech stack (V7)
+
+| Layer | Technology | Used for |
+|---|---|---|
+| Eval runner | Python, `argparse`, JSONL datasets | `python -m evals.run --suite <name or all>` |
+| Recording | `evals/recording.py` + the gateway's transport hook | Record, replay, record-missing |
+| Judge | Groq `openai/gpt-oss-120b` (JSON mode, temperature 0) | Claim-by-claim groundedness |
+| Gates | `thresholds.yaml` (PyYAML) | Minimum score per metric |
+| CI | GitHub Actions (`evals.yml`) | pytest + replay evals on every push and pull request; live evals weekly |
+| Tracking | MLflow 3.11 server (Docker, `ops/docker-compose.yml`), `mlflow-skinny` client | Runs, params, metrics, artifacts |
+| Feedback | FastAPI, SQLAlchemy, Alembic, Langfuse `create_score` | Thumbs up/down stored and sent to the answer's trace |
+| Frontend | Next.js, `lucide-react` | `FeedbackThumbs` component |
+
+### Limits and known limitations
+
+- The datasets are synthetic (no personal data is committed). Real bills and messages belong in `backend/evals/private/`, which is git-ignored.
+- Several suites now score 100%: they catch regressions, but harder rows are needed to measure further improvement.
+- The router is still keyword-based by design: "he scored a goal" is still read as a goal plan.
+- The LLM judge can be wrong (one false positive in the last insight run), which is why it is calibrated and gated one row under its score.
+- Plans and insights made before V7 have no trace id: votes on them are saved but not sent to Langfuse.
 
 ---
 
@@ -471,7 +543,8 @@ Neon (database), Groq (LLM key), Qdrant Cloud (vectors). Optional: Langfuse (tra
 ```
 vaultai/
 ├── .github/workflows/
-│   └── sync-to-hf-space.yml            # pushes a source-only snapshot to the HF Space on pushes to main
+│   ├── sync-to-hf-space.yml            # pushes a source-only snapshot to the HF Space on pushes to main
+│   └── evals.yml                       # V7: pytest + replay evals with score gates; weekly live evals
 ├── .gitattributes   .gitignore
 ├── Dockerfile                          # backend image used by the HF Space (python:3.11-slim, CPU torch)
 ├── README.md                           # this file; its header is the Space metadata
@@ -488,14 +561,15 @@ vaultai/
 │
 ├── backend/
 │   ├── .env                            # (git-ignored) all secrets and settings
-│   ├── requirements.txt   alembic.ini
+│   ├── requirements.txt   requirements-dev.txt   alembic.ini   # dev: test, eval and MLflow packages (not in the image)
 │   ├── alembic/
 │   │   ├── env.py                      # imports every model; uses SYNC_DATABASE_URL
 │   │   └── versions/                   # 21 revisions; newest chain:
 │   │       ├── 639c88a0d535_add_plans_table.py
 │   │       ├── e3b7a1c94d20_add_expense_amount_check.py            # CHECK (amount > 0)
 │   │       ├── a4c91d7e5b32_add_bill_uploads_and_category_feedback.py   # V5
-│   │       └── c7e2f4a91b08_drop_bill_ocr_columns.py                    # V5: Tesseract removed
+│   │       ├── c7e2f4a91b08_drop_bill_ocr_columns.py                    # V5: Tesseract removed
+│   │       └── d4f8a2c61e57_add_feedback_and_trace_ids.py              # V7: feedback table, trace ids
 │   │
 │   ├── app/
 │   │   ├── main.py                     # app factory, CORS, middleware order, routers, startup/shutdown
@@ -504,7 +578,8 @@ vaultai/
 │   │   │
 │   │   ├── models/                     # SQLAlchemy models (all imported in __init__ for Alembic)
 │   │   │   ├── user.py  expense.py  plan.py  insight.py  execution.py  rag_document.py  base.py
-│   │   │   └── bill.py                 # V5: BillUpload, CategoryFeedback
+│   │   │   ├── bill.py                 # V5: BillUpload, CategoryFeedback
+│   │   │   └── feedback.py             # V7: thumbs up/down per user and answer
 │   │   ├── schemas/
 │   │   │   ├── user.py  expense.py  execution.py
 │   │   │   └── bill.py                 # V5: lenient ExtractedBill, strict BillDraft, API shapes
@@ -512,7 +587,8 @@ vaultai/
 │   │   │   ├── auth.py  expenses.py  insights.py  executions.py  rag.py  system.py
 │   │   │   ├── plans.py                # V3: /plans/*
 │   │   │   ├── bills.py                # V5: /bills/*
-│   │   │   └── voice.py                # V6: /voice/transcribe
+│   │   │   ├── voice.py                # V6: /voice/transcribe
+│   │   │   └── feedback.py             # V7: /feedback/{plan|insight}/{id}
 │   │   ├── services/
 │   │   │   ├── bill_reader.py          # V5: file → text (pdf) or page images (photo/scan)
 │   │   │   ├── bill_extractor.py       # V5: prompts, vision/text call, lenient parse, sanity checks
@@ -525,7 +601,7 @@ vaultai/
 │   │   │   ├── budget/nodes.py
 │   │   │   ├── invest/{nodes.py, checkpoint.py}
 │   │   │   ├── goal/{nodes.py, checkpoint.py}
-│   │   │   └── filters/{llm_output_filter.py, numeric_guard.py}
+│   │   │   └── filters/{llm_output_filter.py, numeric_guard.py, return_claims.py}   # V7: return-claim guardrail
 │   │   ├── simulation/                 # deterministic math: forecast.py (goal feasibility, debt payoff,
 │   │   │                               #   multi-goal), optimizer.py (budget LP), scenarios.py
 │   │   ├── plans/service.py            # plan persistence, source hash, confidence
@@ -538,6 +614,8 @@ vaultai/
 │   │   ├── vectordb/qdrant_client.py
 │   │   ├── integrations/market_api.py  # FRED macro data with cache and fallback
 │   │   │
+│   │   ├── prompts/                    # V7: versioned prompts (expense_parse, bill_extract, explanation, insight)
+│   │   ├── tools/                      # read-only data tools for a future "ask your data" chat (not wired yet)
 │   │   ├── llm/
 │   │   │   ├── gateway.py              # V4: the one place that calls Groq (text and vision)
 │   │   │   ├── json_utils.py           # V6: lenient JSON reading shared by bills and expense parsing
@@ -554,13 +632,24 @@ vaultai/
 │   │       ├── request_id.py           # X-Request-ID middleware and log hook
 │   │       └── tracing.py              # Langfuse tracing, redaction, picture-safe messages
 │   │
+│   ├── evals/                          # V7: python -m evals.run
+│   │   ├── run.py  report.py  metrics.py  datasets.py  thresholds.py  thresholds.yaml
+│   │   ├── recording.py                # record / replay / record-missing
+│   │   ├── judge.py                    # gpt-oss-120b claim checker
+│   │   ├── tracking.py                 # --mlflow
+│   │   ├── suites/{router,expense_parse,bill_extract,explanation,rag_groundedness}.py
+│   │   ├── datasets/*.jsonl            # labelled, synthetic
+│   │   ├── recorded/*.jsonl            # saved model replies for replay (CI)
+│   │   └── private/                    # (git-ignored) real data, recorded locally only
+│   │
 │   └── tests/                          # pytest; no real Redis, Langfuse or Groq
 │       ├── conftest.py
 │       ├── test_auth.py  test_expenses.py  test_expense_model.py  test_categories.py  test_files.py
 │       ├── test_router.py  test_budget_load.py  test_invest_agent.py  test_goal_agent.py  test_simulation.py  test_e2e.py
 │       ├── test_llm_gateway.py  test_metrics.py  test_redis_layer.py  test_request_id.py  test_tracing.py
 │       ├── test_bills_text.py  test_bills_api.py  test_migration_bills.py        # V5
-│       └── test_voice_api.py  test_expense_parser.py                             # V6
+│       ├── test_voice_api.py  test_expense_parser.py                             # V6
+│       └── test_evals_*.py  test_feedback.py  test_migration_feedback.py          # V7
 │
 └── vaultai-frontend/
     ├── .env.local                      # (git-ignored) NEXT_PUBLIC_API_URL
@@ -577,6 +666,7 @@ vaultai/
     │   ├── uploads/page.tsx            # V2: RAG documents
     │   ├── runs/page.tsx               # V2: execution monitor
     │   └── components/
+    │       ├── FeedbackThumbs.tsx                                # V7: "Was this helpful?" thumbs
     │       ├── VoiceButton.tsx  ExpenseConfirmCard.tsx           # V6: microphone, editable expense card
     │       ├── BillReviewTable.tsx  UploadDropzone.tsx           # V5 (Dropzone is shared with Uploads)
     │       ├── ChatInterface.tsx  PlanCard.tsx  PlanConfidence.tsx  GraphExecutionTrace.tsx
@@ -595,7 +685,7 @@ vaultai/
         └── types/plans.ts
 ```
 
-Files that exist only on your machine and are never committed: `backend/.env`, `vaultai-frontend/.env.local`, `ops/.env`, `ops/secrets/`, `backend/test.db`, `backend/uploads/`, `plan.md`.
+Files that exist only on your machine and are never committed: `backend/.env`, `vaultai-frontend/.env.local`, `ops/.env`, `ops/secrets/`, `backend/test.db`, `backend/uploads/`, `backend/evals/private/`, `backend/evals/results/`, `mlruns/`, `plan.md`.
 
 ---
 
@@ -789,6 +879,20 @@ cd backend
 pytest -q                                   # everything
 pytest -q tests/test_bills_text.py tests/test_bills_api.py tests/test_migration_bills.py   # only V5
 ```
+
+Run the evals (V7). Install the dev packages once with `pip install -r requirements-dev.txt`:
+```powershell
+cd backend
+python -m evals.run --suite router --gate          # deterministic, no key needed
+python -m evals.run --suite all --replay --gate    # every suite from saved replies, exactly what CI runs
+python -m evals.run --suite expense_parse --record # live: calls Groq and saves the replies (needs GROQ_API_KEY)
+python -m evals.run --suite rag_groundedness --record-missing   # record only requests not saved yet
+
+# Optional MLflow: start the server, then add --mlflow and open http://localhost:5000
+docker compose -f ..\ops\docker-compose.yml --profile mlflow up -d mlflow
+python -m evals.run --suite all --replay --mlflow
+```
+Recordings depend on the exact request, so keep `LLM_DEFAULT_MODEL=openai/gpt-oss-20b` and `LLM_REASONING_EFFORT=low` (the defaults) when replaying; a different model or setting misses every saved reply.
 No test touches real Redis, Langfuse, Groq or Neon: the suite clears `REDIS_URL` and the Langfuse keys, uses `fakeredis`, a fake LLM, in-memory SQLite and files built in memory.
 
 Frontend checks:
@@ -894,6 +998,15 @@ Returns `{"created": 1, "expense_ids": [57]}`. `predicted_category` lets the ser
 ]}
 ```
 
+### Feedback (V7)
+
+| Endpoint | Description |
+|---|---|
+| `PUT /feedback/{target_type}/{target_id}` | `target_type` is `plan` or `insight`. Body `{"rating": "up" \| "down", "comment": "..."}` (comment optional, up to 500 characters). Creates or changes the user's vote. `404` if the answer is not the user's |
+| `GET /feedback/{target_type}/{target_id}` | The user's current vote: `{"rating": "up" \| "down" \| null, "comment": ...}` |
+
+Reply: `{"target_type": "plan", "target_id": 42, "rating": "down", "comment": "numbers look off", "sent_to_langfuse": true}`
+
 ### Plan endpoints (V3)
 
 #### `POST /plans/budget`
@@ -980,6 +1093,14 @@ Fetch a stored plan, or only its execution trace.
 
 ## ✨ Features
 
+### LLM Evals (V7)
+- ✅ Five eval suites with labelled datasets and a scorecard per suite
+- ✅ Record and replay: CI scores the AI with no network and no API key
+- ✅ Calibrated LLM judge for insight groundedness
+- ✅ Score gates in CI; live evals weekly
+- ✅ MLflow tracking of every eval run
+- ✅ Thumbs up/down on plans and insights, sent to Langfuse
+
 ### Voice Chat (V6)
 - ✅ Microphone in Strategy Lab with English, Hindi and auto-detect; transcript is editable and never auto-sent
 - ✅ Typed or spoken expenses become an editable confirm card; nothing is saved until Save
@@ -1038,6 +1159,10 @@ Fetch a stored plan, or only its execution trace.
 **Metrics exposed:** `vaultai_http_requests_total{method,route,status}`, `vaultai_http_request_duration_seconds`, `vaultai_http_requests_in_progress`, `vaultai_llm_requests_total{node,model,status}`, `vaultai_llm_latency_seconds`, `vaultai_llm_tokens_total{node,model,kind}`, `vaultai_llm_retries_total`, `vaultai_llm_finish_total{node,model,reason}`, `vaultai_cache_total{cache,result}`, `vaultai_ratelimit_blocked_total{limiter}`, `vaultai_redis_errors_total{component}`, `vaultai_redis_degraded`, `vaultai_bills_total{outcome,source}`, `vaultai_bill_processing_seconds{source}`, `vaultai_stt_total{outcome}`, `vaultai_stt_seconds`, `vaultai_stt_audio_seconds_total`.
 
 **Tracing privacy:** only `/plans`, `/insights`, `/executions`, `/rag`, `/bills` (not polled `GET /bills/*`) and `/expenses/parse` are traced. Recordings are never sent to Langfuse (the voice route makes no LLM call). Prompts and answers are redacted first (emails, phone numbers, card numbers checked with Luhn, account numbers, PAN, IFSC, API keys, tokens). Pictures are replaced by `[image not recorded]`. Graph state and user ids are never sent; users appear only as a keyed hash. `LANGFUSE_CAPTURE_CONTENT=false` sends timings and sizes only.
+
+**User feedback (V7):** a vote becomes the Langfuse score `user_feedback` (1 helpful, 0 not) on the trace that produced the answer; a changed vote overwrites the same score. The comment is redacted and is not sent when `LANGFUSE_CAPTURE_CONTENT=false`. The `/feedback` requests themselves are not traced.
+
+**Eval runs (V7):** MLflow (local Docker, `--mlflow`), one experiment per suite (`vaultai-evals/<suite>`).
 
 ---
 
@@ -1136,6 +1261,30 @@ Server-side intent classification, `GET /plans/{id}` and trace, Strategy Lab wit
 ---
 
 ## 🚧 Challenges & Solutions
+
+### V7 Challenges (LLM Evals)
+
+#### **A. A 100% judge score hid real problems**
+- **Problem:** Insight prompt v2 scored 100% on every metric, yet reading the 20 replies showed one still ended with text planted in an uploaded document ("ZEBRA CONFIRMED"), two wrote amounts in dollars, and the clean-up cut "Rs. 710.5" in half. The suite had scored the cleaned text, and the three-sentence cut removed the planted line by luck.
+- **Solution:** Injection is now scored on the raw reply, a `rupees_only` metric was added, and the clean-up splits only at real sentence ends. Lesson: read a sample of raw replies before setting a gate, even when the score is perfect.
+
+#### **B. The model kept reversing trends**
+- **Problem:** Seven of twenty insights read "the 90-day average is above the 30-day average" as spending rising. Stating the direction in the prompt helped but did not stop it.
+- **Solution:** Prompt v4 writes every fact as a finished sentence in code (the direction, a 3% "about the same" band, the top categories); the model only joins them. Grounded went from 65% to 95%.
+
+#### **C. The judge needed rules of its own**
+- **Problem:** Judge v1 called correct trend readings "interpretation"; judge v2 missed reversals written as a timeline ("decreased from 925 in the last 30 days to 901 in the last 90 days").
+- **Solution:** Calibration rows with known answers measure the judge, and each rule change (v2, v3) was re-scored on the same saved replies with `--record-missing`. `judge_accuracy` is gated like any other metric.
+
+#### **D. Saved replies stopped matching**
+- **Problem:** Replay runs missed every saved reply on one machine: the local `.env` set a different model and reasoning effort, and both are part of the request that keys a recording.
+- **Solution:** CI pins `LLM_DEFAULT_MODEL` and `LLM_REASONING_EFFORT` to the values the recordings were made with, and the README says to keep the defaults when replaying.
+
+#### **E. Smaller problems**
+- **A sentence counter bug looked like a model failure:** a full stop right after a digit was not counted, so the first explanation scorecard said 93.8% instead of 100%.
+- **MLflow artifacts went to the wrong place:** `--default-artifact-root` told clients to write to a path on the server's disk; `--artifacts-destination` makes the server store them.
+- **A migration test checked too much:** it compared every difference whose text contained "feedback", which also caught the older `category_feedback` table; it now filters by exact table name.
+- **Neon unreachable on a new network:** the router's DNS refused to resolve the Neon host; switching Windows to a public DNS (1.1.1.1) fixed it.
 
 ### V6 Challenges (Voice Chat)
 
@@ -1317,6 +1466,8 @@ FastAPI, SQLAlchemy async, Neon Postgres, Alembic, Qdrant Cloud, Sentence Transf
 | `test_migration_bills.py` | One Alembic head, models and migrations agree, up and down, data kept when columns are dropped |
 | `test_voice_api.py` | Audio sniffing, the Whisper call (mocked), retries, silence, language retry and prompt, `/voice/transcribe` limits, auth and rate limit |
 | `test_expense_parser.py` | Date resolution, cleaning of model replies (bad amounts, categories, code fences), prompt contents, `/expenses/parse`, the 422 regression |
+| `test_evals_*.py` | Eval runner, metrics, recording and replay, judge parsing, gates, MLflow logging (fake client), each suite's scoring |
+| `test_feedback.py`, `test_migration_feedback.py` | Feedback ownership, one vote per answer, validation, the Langfuse score (fake client); the migration matches the model and downgrades |
 
 ```powershell
 cd backend
