@@ -11,6 +11,7 @@ const nav = [
   { href: "/strategy",  label: "Strategy Lab", icon: "◈" },
   { href: "/plans",     label: "Plans",        icon: "◷" },
   { href: "/simulate",  label: "Simulator",    icon: "◑" },
+  { href: "/settings/tokens", label: "Tokens", icon: "⚿" },   // V9: MCP access tokens
 ];
 
 export default function Sidebar() {
