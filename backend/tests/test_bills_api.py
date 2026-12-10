@@ -56,6 +56,17 @@ async def extract_ok(content, today=None):
 
 
 @pytest.fixture(autouse=True)
+def _no_real_category_model(monkeypatch):
+    """Upload processing may ask the V8 category model; never a real one in these tests."""
+    from app.ml import category_model
+
+    async def unexpected(text):
+        raise AssertionError(f"category_model.suggest called for {text!r}")
+
+    monkeypatch.setattr(category_model, "suggest", unexpected)
+
+
+@pytest.fixture(autouse=True)
 def _fake_llm(monkeypatch):
     """Default for every test: the AI call succeeds, and a text PDF is never turned into pictures."""
     monkeypatch.setattr(bills_route, "extract_bill", extract_ok)
@@ -609,3 +620,47 @@ async def test_every_table_is_registered_so_autogenerate_cannot_propose_dropping
 
     assert {"users", "expenses", "insights", "insight_executions", "plans", "rag_documents",
             "bill_uploads", "category_feedback"} <= set(Base.metadata.tables)
+
+
+# ---------------------------------------------------------------------------
+# V8: the upload fills in categories the bill model left out
+# ---------------------------------------------------------------------------
+
+def _draft_with_an_unknown_category():
+    return build_draft(ExtractedBill(
+        merchant="Cafe Test", bill_date=date.today(), currency="INR", total=450,
+        items=[{"description": "Burger", "amount": 300, "category": "Food"},
+               {"description": "Masala chai", "amount": 150, "category": "Beverages"}],
+    ), date.today(), source="pdf_text")
+
+
+async def test_upload_fills_in_a_category_the_bill_model_left_out(monkeypatch):
+    from app.ml import category_model
+
+    async def extract(content, today=None):
+        return _draft_with_an_unknown_category()
+
+    async def suggest(text):
+        assert text == "Masala chai"
+        return category_model.Suggestion("Food", 0.9, "finetuned", False)
+
+    monkeypatch.setattr(bills_route, "extract_bill", extract)
+    monkeypatch.setattr(category_model, "suggest", suggest)
+    async with api() as client:
+        headers = await new_user(client)
+        detail = await ready_bill(client, headers)
+
+    assert [(i["category"], i["category_source"], i["needs_review"]) for i in detail["draft"]["items"]] == [
+        ("Food", "extractor", False), ("Food", "finetuned", False)]
+
+
+async def test_a_failing_category_fill_in_still_gives_a_ready_bill(monkeypatch):
+    async def extract(content, today=None):
+        return _draft_with_an_unknown_category()
+
+    monkeypatch.setattr(bills_route, "extract_bill", extract)    # the autouse guard makes suggest() raise
+    async with api() as client:
+        headers = await new_user(client)
+        detail = await ready_bill(client, headers)
+
+    assert [(i["category"], i["needs_review"]) for i in detail["draft"]["items"]] == [("Food", False), ("Other", True)]

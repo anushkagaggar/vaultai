@@ -118,6 +118,25 @@ STT_AUDIO_SECONDS = Counter(
     "Seconds of speech sent for transcription (compare with the provider's audio-seconds-per-hour limit).",
 )
 
+CATEGORY_SUGGESTIONS = Counter(
+    "vaultai_category_suggestions_total",
+    "Category suggestions (V8, app/ml/category_model.py), by the model that answered and its role "
+    "(primary, fallback, last_resort = the keyword map).",
+    ["model", "role"],
+)
+CATEGORY_SECONDS = Histogram(
+    "vaultai_category_seconds",
+    "Time one model took to suggest a category (loading a local model the first time included).",
+    ["model"],
+    buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 15),
+)
+CATEGORY_SHADOW = Counter(
+    "vaultai_category_shadow_total",
+    "Shadow mode: the shadow model's answer compared with the one the user was shown (agree = yes/no), "
+    "or error when the shadow model failed.",
+    ["shadow", "agree"],
+)
+
 CACHE_REQUESTS = Counter(
     "vaultai_cache_total",
     "Cache lookups, by cache name and result (hit or miss).",

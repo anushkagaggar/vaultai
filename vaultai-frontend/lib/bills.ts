@@ -57,6 +57,7 @@ export interface ReviewRow {
   amount: string;               // kept as text while the user types
   category: string;
   predicted: string | null;     // the category suggested by the model (null for lines the user added)
+  unsure: boolean;              // the model was not sure of the category (V8); cleared once the user picks one
 }
 
 let sequence = 0;
@@ -73,11 +74,12 @@ export function rowsFromDraft(draft: BillDraft): ReviewRow[] {
     amount: String(item.amount),
     category: item.category,
     predicted: item.category,
+    unsure: Boolean(item.needs_review),
   }));
 }
 
 export function blankRow(): ReviewRow {
-  return { key: nextRowKey(), include: true, description: "", amount: "", category: DEFAULT_CATEGORY, predicted: null };
+  return { key: nextRowKey(), include: true, description: "", amount: "", category: DEFAULT_CATEGORY, predicted: null, unsure: false };
 }
 
 /** The category holding the most money. Used as the default for a merged expense. */

@@ -4,9 +4,13 @@ from datetime import date
 from typing import Optional
 from app.database import get_db
 from app.middleware.auth import get_current_user
+from app.core.categories import category_key, is_known_category, normalize_category
+from app.models.bill import CategoryFeedback
 from app.models.expense import Expense
 from app.models.user import User
-from app.schemas.expense import ExpenseCreate, ExpenseOut, ExpenseParseOut, ExpenseParseRequest
+from app.schemas.expense import (CategorySuggestOut, CategorySuggestRequest, ExpenseCreate, ExpenseOut, ExpenseParseOut,
+                                 ExpenseParseRequest)
+from app.ml import category_model
 from app.middleware.ratelimit import rate_limited
 from app.services.expense_parser import ParseFailed, parse_expenses
 from app.tools import queries
@@ -95,6 +99,19 @@ async def create_expense(
     )
 
     db.add(new_expense)
+
+    # V8: the user changed the suggested category -> a training row for the next fine-tune (same rule as bill confirm).
+    predicted = expense.predicted_category
+    if (expense.description and predicted and is_known_category(predicted)
+            and category_key(predicted) != category_key(expense.category)):
+        db.add(CategoryFeedback(
+            user_id=current_user.id,
+            text=expense.description[:255],
+            predicted=normalize_category(predicted),
+            final=expense.category,
+            source="form",
+        ))
+
     await db.commit()
     await db.refresh(new_expense)
 
@@ -113,6 +130,18 @@ async def parse_expense_text(
     except ParseFailed as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     return ExpenseParseOut(drafts=drafts)
+
+
+@router.post("/suggest-category", response_model=CategorySuggestOut)
+async def suggest_category(
+    body: CategorySuggestRequest,
+    current_user: User = Depends(get_current_user),
+    _: None = Depends(rate_limited(60)),
+):
+    """Suggest one of the 7 categories for an expense description (V8). Nothing is saved; the form shows it and the
+    user keeps or changes it. Always answers: the LLM first, the local model if it fails, the keyword map last.
+    Not traced in Langfuse: the form calls it as the user types, which would bury the useful traces."""
+    return CategorySuggestOut(**category_model.suggest_dict(await category_model.suggest(body.text)))
 
 
 @router.put("/{expense_id}", response_model=ExpenseOut)

@@ -21,7 +21,7 @@ import sys
 from typing import Optional, Sequence
 
 from evals import report, thresholds, tracking
-from evals.suites import SuiteResult, load_suite, suite_names
+from evals.suites import SuiteResult, all_suite_names, load_suite, suite_names
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -37,10 +37,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     mode.add_argument("--record-missing", action="store_true",
                       help="LLM suites: reuse saved replies, call the model only for new requests, save the result")
     args = parser.parse_args(argv)
+    # Devanagari rows must not crash the scorecard when output is piped or redirected with a non-UTF-8 code page.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="backslashreplace")
     args.llm_mode = ("record" if args.record else "replay" if args.replay
                      else "update" if args.record_missing else "live")
 
-    names = suite_names() if args.suite == "all" else [args.suite]
+    names = all_suite_names() if args.suite == "all" else [args.suite]
     try:
         runners = [(name, load_suite(name)) for name in names]
     except KeyError as exc:

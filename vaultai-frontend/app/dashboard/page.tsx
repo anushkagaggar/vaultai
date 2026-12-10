@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   createExpense,
@@ -8,6 +8,9 @@ import {
   getExpenseStats,
   updateExpense,
   deleteExpense,
+  suggestCategory,
+  ApiError,
+  type CategorySuggestion,
 } from "../../lib/backend";
 import AuthenticatedLayout from "../components/Authenticatedlayout";
 import { CATEGORIES } from "../../lib/categories";
@@ -20,6 +23,9 @@ const CAT_COLORS: Record<string, string> = {
 function getCatColor(cat: string) {
   return CAT_COLORS[cat.toLowerCase()] ?? "#6B7280";
 }
+
+const SUGGEST_DELAY_MS = 400;   // wait for a pause in typing before asking (the endpoint allows 60 calls a minute)
+const SUGGEST_MIN_CHARS = 3;
 
 function fmt(n: number) {
   return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(n);
@@ -49,6 +55,11 @@ export default function Dashboard() {
   const [statsFrom, setStatsFrom]     = useState("");
   const [statsTo, setStatsTo]         = useState("");
   const [formError, setFormError]     = useState("");
+  // V8: category suggested for the description being typed. `text` is the description it was made for, so a
+  // suggestion for older text is never shown or sent. categoryTouched: the user picked a category themselves, so
+  // later suggestions are shown but no longer replace their choice.
+  const [suggestion, setSuggestion]   = useState<{ text: string; result: CategorySuggestion } | null>(null);
+  const categoryTouched               = useRef(false);
 
   // ── helpers (ALL original logic kept) ────────────────────────────
   function addExtra() { setExtras([...extras, { key: "", value: "" }]); }
@@ -76,12 +87,15 @@ export default function Dashboard() {
       await updateExpense(editingId, { amount: Number(amount), category, description, expense_date: date, extra_data: extraObj });
       setEditingId(null);
     } else {
-      await createExpense({ amount: Number(amount), category, description, expense_date: date, extra_data: extraObj });
+      const current = suggestion && suggestion.text === description.trim() ? suggestion.result.category : undefined;
+      await createExpense({ amount: Number(amount), category, description, expense_date: date, extra_data: extraObj,
+                            predicted_category: current });
     }
     if (filterCategory === "all") await loadExpenses();
     else if (filterCategory) await loadExpenses({ category: filterCategory });
     setAmount(""); setCategory("Food"); setDate(new Date().toISOString().split("T")[0]);
     setDescription(""); setExtras([]);
+    setSuggestion(null); categoryTouched.current = false;
     await loadCategories();
   }
 
@@ -107,6 +121,37 @@ export default function Dashboard() {
     loadCategories();
   }, []);
 
+  // Suggest a category while the user types a new expense's description (not while editing an existing one).
+  useEffect(() => {
+    const text = description.trim();
+    if (editingId || text.length < SUGGEST_MIN_CHARS) { setSuggestion(null); return; }
+    if (suggestion?.text === text) return;
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const result = await suggestCategory(text, controller.signal);
+        setSuggestion({ text, result });
+        if (!categoryTouched.current) setCategory(result.category);
+      } catch (err) {
+        // Cancelled because the user kept typing, or the server failed: the form works exactly as before.
+        if (err instanceof ApiError && err.status === 401) router.push("/auth");
+      }
+    }, SUGGEST_DELAY_MS);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [description, editingId]);
+
+  function chooseCategory(value: string) {
+    categoryTouched.current = true;
+    setCategory(value);
+  }
+
+  function resetForm() {
+    setEditingId(null); setAmount(""); setCategory("Food"); setDescription("");
+    setDate(new Date().toISOString().split("T")[0]); setExtras([]);
+    setSuggestion(null); categoryTouched.current = false;
+  }
+
   useEffect(() => {
     if (!filterCategory) { setExpenses([]); return; }
     if (filterCategory === "all") loadExpenses();
@@ -116,6 +161,7 @@ export default function Dashboard() {
   // ── stats ─────────────────────────────────────────────────────────
   const totalThisMonth = expenses.reduce((s, e) => s + (e.amount ?? 0), 0);
   const topCat = categories[0] ?? "—";
+  const shownSuggestion = !editingId && suggestion && suggestion.text === description.trim() ? suggestion.result : null;
 
   const inp = {
     padding: "9px 12px", borderRadius: 8, border: "1px solid #2E3248",
@@ -156,7 +202,7 @@ export default function Dashboard() {
         </p>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
           <input style={{ ...inp, width: 120 }} placeholder="Amount" type="number" value={amount} onChange={(e) => setAmount(e.target.value)} />
-          <select style={{ ...sel, width: 160 }} value={category} onChange={(e) => setCategory(e.target.value)}>
+          <select style={{ ...sel, width: 160 }} value={category} onChange={(e) => chooseCategory(e.target.value)}>
             {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
           </select>
           <input style={{ ...inp, flex: 1, minWidth: 160 }} placeholder="Description" value={description} onChange={(e) => setDescription(e.target.value)} />
@@ -168,12 +214,30 @@ export default function Dashboard() {
             {editingId ? "Update" : "+ Add"}
           </button>
           {editingId && (
-            <button onClick={() => { setEditingId(null); setAmount(""); setCategory("Food"); setDescription(""); setDate(new Date().toISOString().split("T")[0]); setExtras([]); }}
+            <button onClick={resetForm}
               style={{ padding: "9px 14px", borderRadius: 8, background: "transparent", color: "#94A3B8", border: "1px solid #2E3248", cursor: "pointer", fontSize: 14 }}>
               Cancel
             </button>
           )}
         </div>
+        {shownSuggestion && (
+          <p style={{ fontSize: 12, margin: "8px 0 0", color: "#94A3B8" }}>
+            {shownSuggestion.category === category ? (
+              <>
+                <span style={{ color: getCatColor(category) }}>{category}</span> suggested from the description
+                {shownSuggestion.needs_review && <span style={{ color: "#F59E0B" }}> · not sure, please check</span>}
+              </>
+            ) : (
+              <>
+                Suggested:{" "}
+                <button onClick={() => chooseCategory(shownSuggestion.category)}
+                  style={{ padding: 0, background: "none", border: "none", cursor: "pointer", fontSize: 12, color: getCatColor(shownSuggestion.category), textDecoration: "underline" }}>
+                  {shownSuggestion.category}
+                </button>
+              </>
+            )}
+          </p>
+        )}
         {formError && <p style={{ fontSize: 12, color: "#EF4444", margin: "8px 0 0" }}>{formError}</p>}
       </div>
 
@@ -242,7 +306,7 @@ export default function Dashboard() {
                   </td>
                   <td style={{ padding: "13px 16px", fontSize: 14, fontFamily: "monospace", color: "#F1F5F9", textAlign: "right" }}>{fmt(e.amount)}</td>
                   <td style={{ padding: "13px 16px" }}>
-                    <button onClick={() => { setEditingId(e.id); setAmount(String(e.amount)); setCategory(e.category); setDate(e.expense_date); setDescription(e.description || ""); setExtras(e.extra_data ? Object.entries(e.extra_data).map(([k, v]) => ({ key: k, value: String(v) })) : []); }}
+                    <button onClick={() => { categoryTouched.current = true; setSuggestion(null); setEditingId(e.id); setAmount(String(e.amount)); setCategory(e.category); setDate(e.expense_date); setDescription(e.description || ""); setExtras(e.extra_data ? Object.entries(e.extra_data).map(([k, v]) => ({ key: k, value: String(v) })) : []); }}
                       style={{ padding: "4px 10px", borderRadius: 6, background: "transparent", color: "#94A3B8", border: "1px solid #2E3248", cursor: "pointer", fontSize: 12, marginRight: 6 }}>Edit</button>
                     <button onClick={async () => { if (!confirm("Delete?")) return; await deleteExpense(e.id); setExpenses((p) => p.filter((x) => x.id !== e.id)); }}
                       style={{ padding: "4px 10px", borderRadius: 6, background: "transparent", color: "#EF4444", border: "1px solid rgba(239,68,68,0.3)", cursor: "pointer", fontSize: 12 }}>Delete</button>

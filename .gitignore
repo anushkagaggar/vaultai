@@ -55,3 +55,8 @@ backend/evals/private/
 # MLflow local stores, if a run is ever pointed at a file store instead of the server in ops/
 mlruns/
 mlartifacts/
+
+# V8 training: your own expense rows, the splits built from them, and trained models stay on this machine.
+# training/category/data/synthetic.csv (reviewed synthetic rows) IS committed.
+backend/training/category/data/private/
+backend/training/category/artifacts/

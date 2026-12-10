@@ -14,9 +14,14 @@ Safety rules baked in
   * Nothing is saved here. The user must confirm the draft first.
 
 The prompts live in app/prompts/bill_extract.py (versioned; the bill_extract eval suite measures them).
+
+Categories (V8): the bill model's own category wins. An item it gave none of the 7 for is "Other" with
+needs_review; fill_categories() (called by the upload route, after extract_bill) then asks
+app/ml/category_model.py from the item's description, and re-points the taxes line to the biggest category.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 import re
@@ -26,9 +31,10 @@ from typing import Optional
 
 from pydantic import ValidationError
 
-from app.core.categories import DEFAULT_CATEGORY, normalize_category
+from app.core.categories import DEFAULT_CATEGORY, is_known_category, normalize_category
 from app.llm.gateway import DEFAULT_MODEL, LLMError, chat
 from app.llm.json_utils import loads_lenient
+from app.ml import category_model
 from app.prompts import bill_extract as prompt
 from app.schemas.bill import BillDraft, BillItem, ExtractedBill
 from app.services.bill_reader import BillContent
@@ -50,6 +56,8 @@ TOTAL_TOLERANCE_ABS = 1.0       # rupees
 TOTAL_TOLERANCE_REL = 0.01      # 1% of the bill total
 
 TAX_LINE_DESCRIPTION = "Taxes and charges"
+PLACEHOLDER_ITEM = "Item"         # a line the model gave no description for
+PLACEHOLDER_TOTAL = "Bill total"  # the single line when no items and no merchant were found
 
 
 # Currency printed on a bill. Used only as a backstop for the model (see currency_in_text).
@@ -190,11 +198,13 @@ def build_draft(extracted: ExtractedBill, today: date, *, source: Optional[str] 
         if raw.amount is None or raw.amount <= 0:
             ignored += 1
             continue
+        known = is_known_category(raw.category)
         items.append(BillItem(
-            description=raw.description or "Item",
+            description=raw.description or PLACEHOLDER_ITEM,
             amount=round(raw.amount, 2),
             quantity=raw.quantity if raw.quantity and raw.quantity > 0 else None,
-            category=normalize_category(raw.category),
+            category=normalize_category(raw.category) if known else DEFAULT_CATEGORY,
+            needs_review=not known,
         ))
     if ignored:
         warnings.append(f"{ignored} line(s) with no amount, zero or negative amounts (such as discounts) were ignored.")
@@ -215,6 +225,7 @@ def build_draft(extracted: ExtractedBill, today: date, *, source: Optional[str] 
                 description=TAX_LINE_DESCRIPTION,
                 amount=gap,
                 category=_dominant_category(items),
+                category_source="derived",
             ))
             warnings.append(
                 f"Items add up to {items_sum:g} but the bill total is {total:g}. "
@@ -228,9 +239,10 @@ def build_draft(extracted: ExtractedBill, today: date, *, source: Optional[str] 
 
     if not items and total:
         items.append(BillItem(
-            description=extracted.merchant or "Bill total",
+            description=extracted.merchant or PLACEHOLDER_TOTAL,
             amount=total,
             category=DEFAULT_CATEGORY,
+            needs_review=True,                  # fill_categories() can suggest one from the merchant name
         ))
         warnings.append("No individual lines were found, so the bill total is shown as a single expense.")
     elif not items:
@@ -256,6 +268,27 @@ def build_draft(extracted: ExtractedBill, today: date, *, source: Optional[str] 
         warnings=warnings,
         source=source,
     )
+
+
+async def fill_categories(draft: BillDraft) -> BillDraft:
+    """Items the bill model gave no usable category get one from the category model (all at once), and the taxes
+    line follows the new biggest category. Items with only a placeholder description are left as "Other" to check.
+    category_model.suggest always answers (its last resort is the keyword map)."""
+    todo = [i for i, item in enumerate(draft.items)
+            if item.category_source == "extractor" and item.needs_review
+            and item.description not in (PLACEHOLDER_ITEM, PLACEHOLDER_TOTAL)]
+    if not todo:
+        return draft
+    suggestions = await asyncio.gather(*(category_model.suggest(draft.items[i].description) for i in todo))
+    items = list(draft.items)
+    for i, suggestion in zip(todo, suggestions):
+        items[i] = items[i].model_copy(update={"category": suggestion.category, "category_source": suggestion.source,
+                                               "needs_review": suggestion.needs_review})
+    priced = [item for item in items if item.category_source != "derived"]
+    items = [item.model_copy(update={"category": _dominant_category(priced)}) if item.category_source == "derived"
+             else item for item in items]
+    logger.info("bill categories: %d of %d item(s) filled in by the category model", len(todo), len(items))
+    return draft.model_copy(update={"items": items})
 
 
 def _dominant_category(items: list[BillItem]) -> str:

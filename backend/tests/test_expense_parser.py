@@ -13,6 +13,7 @@ import pytest
 
 from app.llm.gateway import LLMHTTPError, LLMTimeoutError
 from app.llm.json_utils import loads_lenient
+from app.ml import category_model
 from app.prompts import expense_parse as expense_prompt
 from app.routes import expenses as expenses_route
 from app.schemas.expense import ExpenseDraft
@@ -41,6 +42,28 @@ def fake_llm(monkeypatch, reply):
 
 def reply(*items) -> str:
     return json.dumps({"expenses": list(items)})
+
+
+@pytest.fixture(autouse=True)
+def _no_real_category_model(monkeypatch):
+    """The category model is only asked when the parser gives no usable category; a test that expects that
+    installs its own fake (suggests()). Anything else reaching it is a bug, and must never call a real model."""
+    async def unexpected(text):
+        raise AssertionError(f"category_model.suggest called for {text!r}")
+
+    monkeypatch.setattr(category_model, "suggest", unexpected)
+
+
+def suggests(monkeypatch, answers: dict[str, category_model.Suggestion]) -> list[str]:
+    """Fake category model: description -> Suggestion. Returns the descriptions it was asked about."""
+    asked = []
+
+    async def fake_suggest(text):
+        asked.append(text)
+        return answers[text]
+
+    monkeypatch.setattr(category_model, "suggest", fake_suggest)
+    return asked
 
 
 # ---------------------------------------------------------------------------
@@ -132,6 +155,32 @@ async def test_categories_are_normalised_to_the_known_list(monkeypatch):
     drafts = await parse_expenses("x", TODAY)
 
     assert [d.category for d in drafts] == ["Food", "Transport", "Other", "Other", "Other"]
+    # No description to suggest from: "Other", flagged for the user to check.
+    assert [d.needs_review for d in drafts] == [False, False, True, True, True]
+    assert {d.category_source for d in drafts} == {"parser"}
+
+
+async def test_a_missing_category_is_filled_in_by_the_category_model(monkeypatch):
+    fake_llm(monkeypatch, reply(
+        {"amount": 1, "category": "Food", "description": "samosa"},               # parser's choice kept
+        {"amount": 2, "category": "Groceries", "description": "bijli ka bill"},  # off-list -> model
+        {"amount": 3, "description": "ola to office"},                           # missing -> model
+        {"amount": 4, "category": "Other", "description": "gift"},               # "Other" is a real answer, kept
+    ))
+    asked = suggests(monkeypatch, {
+        "bijli ka bill": category_model.Suggestion("Utilities", 0.91, "finetuned", False),
+        "ola to office": category_model.Suggestion("Transport", None, "keyword", True),
+    })
+
+    drafts = await parse_expenses("x", TODAY)
+
+    assert sorted(asked) == ["bijli ka bill", "ola to office"]
+    assert [(d.category, d.category_source, d.needs_review) for d in drafts] == [
+        ("Food", "parser", False),
+        ("Utilities", "finetuned", False),
+        ("Transport", "keyword", True),
+        ("Other", "parser", False),
+    ]
 
 
 async def test_descriptions_are_tidied_and_limited(monkeypatch):
@@ -284,7 +333,8 @@ async def test_parse_returns_drafts_and_saves_nothing(monkeypatch):
 
     assert response.status_code == 200, response.text
     assert response.json() == {"drafts": [
-        {"amount": 450.0, "category": "Food", "description": "groceries", "expense_date": "2026-12-08"}
+        {"amount": 450.0, "category": "Food", "description": "groceries", "expense_date": "2026-12-08",
+         "category_source": "parser", "needs_review": False}
     ]}
     assert listing.json() == []
 

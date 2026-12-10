@@ -117,10 +117,29 @@ export async function createExpense(data: {
   description?: string;
   expense_date?: string;
   extra_data?: Record<string, string>;
+  predicted_category?: string;   // V8: what the form suggested; if the user changed it, the backend records the correction
 }) {
   return apiFetch("/expenses", {
     method: "POST",
     body: JSON.stringify(data),
+  });
+}
+
+// ─── V8 — category suggestion ────────────────────────────────────────────────
+
+export interface CategorySuggestion {
+  category: string;
+  confidence: number | null;   // a local model's probability; null when the LLM or the keyword map answered
+  source: "llm" | "finetuned" | "embed_lr" | "keyword";
+  needs_review: boolean;       // the model is unsure: show the suggestion but ask the user to check it
+}
+
+/** Description -> suggested category. Saves nothing. Pass `signal` to cancel when the user keeps typing. */
+export async function suggestCategory(text: string, signal?: AbortSignal): Promise<CategorySuggestion> {
+  return apiFetch("/expenses/suggest-category", {
+    method: "POST",
+    body: JSON.stringify({ text }),
+    signal,
   });
 }
 
@@ -473,6 +492,9 @@ export interface BillItem {
   amount: number;
   quantity: number | null;
   category: string;
+  // V8: "extractor" (the bill model), "derived" (the taxes line) or the category model that filled it in.
+  category_source?: string;
+  needs_review?: boolean;            // no confident category: ask the user to check it
 }
 
 export interface BillDraft {
@@ -537,6 +559,10 @@ export interface ExpenseDraft {
   category: string;
   description: string | null;
   expense_date: string;        // YYYY-MM-DD
+  // V8: "parser" when the parse model chose the category, else the category model that filled it in
+  // (llm | finetuned | embed_lr | keyword). Absent on drafts from the offline fallback parser.
+  category_source?: string;
+  needs_review?: boolean;      // unsure: ask the user to check the category
 }
 
 export interface Transcript {

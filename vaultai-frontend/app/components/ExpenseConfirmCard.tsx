@@ -10,6 +10,8 @@ interface Row {
   category: string;
   description: string;
   date: string;
+  predicted: string | null;   // the category the AI suggested; if the user changes it, the backend records the correction
+  unsure: boolean;            // the AI was not sure of the category
 }
 
 const input: React.CSSProperties = {
@@ -34,6 +36,9 @@ function toRow(draft: ExpenseDraft): Row {
     category: known ?? DEFAULT_CATEGORY,
     description: draft.description ?? "",
     date: draft.expense_date || todayLocal(),
+    // Only the server's drafts count as a prediction; the offline fallback parser's keyword guess does not.
+    predicted: draft.category_source ? known ?? null : null,
+    unsure: Boolean(draft.needs_review),
   };
 }
 
@@ -87,6 +92,7 @@ export function ExpenseConfirmCard({
           category: row.category,
           description: row.description.trim() || undefined,
           expense_date: row.date,
+          predicted_category: row.predicted ?? undefined,
         });
       } catch (err) {
         const e = err as ApiError;
@@ -128,7 +134,13 @@ export function ExpenseConfirmCard({
             aria-label="Amount in rupees"
             placeholder="₹ amount"
           />
-          <select style={input} value={row.category} onChange={(e) => update(row.key, { category: e.target.value })} aria-label="Category">
+          <select
+            style={{ ...input, borderColor: row.unsure ? "#F59E0B" : "#2E3248" }}
+            value={row.category}
+            onChange={(e) => update(row.key, { category: e.target.value, unsure: false })}
+            aria-label="Category"
+            title={row.unsure ? "Not sure about this category, please check it" : undefined}
+          >
             {CATEGORIES.map((category) => (
               <option key={category} value={category}>{category}</option>
             ))}
@@ -157,6 +169,10 @@ export function ExpenseConfirmCard({
           )}
         </div>
       ))}
+
+      {rows.some((row) => row.unsure) && (
+        <div style={{ fontSize: 12, color: "#F59E0B" }}>Categories outlined in amber are a guess. Please check them.</div>
+      )}
 
       {(error || firstProblem) && (
         <div style={{ fontSize: 12, color: error ? "#EF4444" : "#F59E0B" }}>{error ?? firstProblem}</div>
