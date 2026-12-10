@@ -1,0 +1,1664 @@
+﻿text,label,source,style,keep
+BigBasket milk,Food,synthetic,merchant,y
+Swiggy lunch combo,Food,synthetic,merchant,y
+Zomato dinner,Food,synthetic,merchant,y
+Nature's Basket cheese,Food,synthetic,merchant,y
+Reliance Fresh veggies,Food,synthetic,merchant,y
+Dmart snacks,Food,synthetic,merchant,y
+Grofers atta,Food,synthetic,merchant,y
+FreshMenu tiffin,Food,synthetic,merchant,y
+Foodpanda biryani,Food,synthetic,merchant,y
+Local dhaba thali,Food,synthetic,merchant,y
+Starbucks coffee,Food,synthetic,merchant,y
+Café Coffee Day latte,Food,synthetic,merchant,y
+Madhur Biryani takeout,Food,synthetic,merchant,y
+Myntra kitchenware set,Shopping,synthetic,merchant,y
+Amazon pantry noodles,Food,synthetic,merchant,y
+Freshmart paneer,Food,synthetic,merchant,y
+UrbanClap home-cooked meal,Food,synthetic,merchant,n
+BigBasket eggs,Food,synthetic,merchant,y
+Swiggy desserts,Food,synthetic,merchant,y
+Zomato pizza,Food,synthetic,merchant,y
+Foodpanda idli,Food,synthetic,merchant,y
+Local bakery croissant,Food,synthetic,merchant,y
+Dmart biscuits,Food,synthetic,merchant,y
+Nature's Basket olive oil,Food,synthetic,merchant,y
+BigBasket pulses,Food,synthetic,merchant,y
+Zepto daliya,Food,synthetic,merchant,y
+Swiggy paneer tikka,Food,synthetic,merchant,y
+Zomato dosa plate,Food,synthetic,merchant,y
+Nature's Basket almond butter,Food,synthetic,merchant,y
+Reliance Fresh mangoes,Food,synthetic,merchant,y
+Dmart instant noodles,Food,synthetic,merchant,y
+Grofers poha mix,Food,synthetic,merchant,y
+FreshMenu veg wrap,Food,synthetic,merchant,y
+Foodpanda chicken roll,Food,synthetic,merchant,y
+Local dhaba keema,Food,synthetic,merchant,y
+Starbucks chai latte,Food,synthetic,merchant,y
+Café Coffee Day cappuccino,Food,synthetic,merchant,y
+Madhur Biryani veg pulao,Food,synthetic,merchant,y
+BigBasket butter milk,Food,synthetic,merchant,y
+Swiggy sundal,Food,synthetic,merchant,y
+Zomato garlic naan,Food,synthetic,merchant,y
+Foodpanda mango lassi,Food,synthetic,merchant,y
+Local bakery donut,Food,synthetic,merchant,y
+Dmart rusks,Food,synthetic,merchant,y
+Nature's Basket quinoa,Food,synthetic,merchant,y
+Zepto soy sauce,Food,synthetic,merchant,y
+Swiggy falafel,Food,synthetic,merchant,y
+Zomato sambar rice,Food,synthetic,merchant,y
+Foodpanda paneer bhurji,Food,synthetic,merchant,y
+Local dhaba paratha,Food,synthetic,merchant,y
+grocery market,Food,synthetic,plain,y
+milk purchase,Food,synthetic,plain,y
+lunch at office canteen,Food,synthetic,plain,y
+evening snack pack,Food,synthetic,plain,y
+tiffin delivery,Food,synthetic,plain,y
+food delivery dinner,Food,synthetic,plain,y
+cafe coffee break,Food,synthetic,plain,y
+restaurant dinner,Food,synthetic,plain,y
+snacks for kids,Food,synthetic,plain,y
+weekly grocery run,Food,synthetic,plain,y
+midnight cravings noodles,Food,synthetic,plain,y
+breakfast eggs and toast,Food,synthetic,plain,y
+cooking gas refill,Utilities,synthetic,plain,y
+veggie curry ingredients,Food,synthetic,plain,y
+fruit basket,Food,synthetic,plain,y
+soup for lunch,Food,synthetic,plain,y
+birthday cake order,Food,synthetic,plain,y
+tea stall chai,Food,synthetic,plain,y
+street food samosa,Food,synthetic,plain,y
+school lunch box,Food,synthetic,plain,y
+soup delivery,Food,synthetic,plain,y
+sweets for festival,Food,synthetic,plain,y
+quick bite sandwich,Food,synthetic,plain,y
+dinner takeaway,Food,synthetic,plain,y
+monthly mess fee,Food,synthetic,plain,y
+vegetable market haul,Food,synthetic,plain,y
+daily milk pack,Food,synthetic,plain,y
+office tiffin order,Food,synthetic,plain,y
+late night noodles,Food,synthetic,plain,y
+morning oats bowl,Food,synthetic,plain,y
+fresh fruit purchase,Food,synthetic,plain,y
+spice mix for curry,Food,synthetic,plain,y
+curry leaf bunch,Food,synthetic,plain,y
+roti flour pack,Food,synthetic,plain,y
+dal beans bulk,Food,synthetic,plain,y
+paneer block,Food,synthetic,plain,y
+yogurt cup,Food,synthetic,plain,y
+butter naan,Food,synthetic,plain,y
+chocolate bar,Food,synthetic,plain,y
+chips packet,Food,synthetic,plain,y
+cold drink bottle,Food,synthetic,plain,y
+ice cream tub,Food,synthetic,plain,y
+fried fish fry,Food,synthetic,plain,y
+spicy pickle jar,Food,synthetic,plain,y
+pasta sauce jar,Food,synthetic,plain,y
+cereal box,Food,synthetic,plain,y
+granola pack,Food,synthetic,plain,y
+herbal tea sachet,Food,synthetic,plain,y
+egg omelette ingredients,Food,synthetic,plain,y
+masala tea blend,Food,synthetic,plain,y
+sabzi wala market,Food,synthetic,hinglish,y
+doodh ka hisaab,Food,synthetic,hinglish,y
+samosa stall,Food,synthetic,hinglish,y
+biryani delivery,Food,synthetic,hinglish,y
+cafe latte morning,Food,synthetic,hinglish,y
+tiffin mess lunch,Food,synthetic,hinglish,y
+pav bhaji roadside,Food,synthetic,hinglish,y
+paratha dhaba,Food,synthetic,hinglish,y
+chocolate cake bakery,Food,synthetic,hinglish,y
+pani puri stall,Food,synthetic,hinglish,y
+momos veg,Food,synthetic,hinglish,y
+idli sambar breakfast,Food,synthetic,hinglish,y
+cold coffee shop,Food,synthetic,hinglish,y
+rajma chawal home,Food,synthetic,hinglish,y
+egg roll train,Food,synthetic,hinglish,y
+pizza slice office,Food,synthetic,hinglish,y
+chicken tikka wrap,Food,synthetic,hinglish,y
+dal makhani thali,Food,synthetic,hinglish,y
+paneer tikka grill,Food,synthetic,hinglish,y
+muffin bakery,Food,synthetic,hinglish,y
+kebab stall night,Food,synthetic,hinglish,y
+coconut water vendor,Food,synthetic,hinglish,y
+milkshake shake,Food,synthetic,hinglish,y
+roti veg sabzi,Food,synthetic,hinglish,y
+chaat corner street,Food,synthetic,hinglish,y
+doodh wala stall,Food,synthetic,hinglish,y
+tandoori naan delivery,Food,synthetic,hinglish,y
+masala dosa eatery,Food,synthetic,hinglish,y
+butter chicken thali,Food,synthetic,hinglish,y
+veg samosa pack,Food,synthetic,hinglish,y
+samosa chaat combo,Food,synthetic,hinglish,y
+gulab jamun sweets,Food,synthetic,hinglish,y
+raita bowl home,Food,synthetic,hinglish,y
+kaju katli box,Food,synthetic,hinglish,y
+veg fried rice takeout,Food,synthetic,hinglish,y
+jalebi shop,Food,synthetic,hinglish,y
+masala chai stall,Food,synthetic,hinglish,y
+spicy noodles bowl,Food,synthetic,hinglish,y
+veg sandwich dhaba,Food,synthetic,hinglish,y
+buttermilk lassi cart,Food,synthetic,hinglish,y
+methi thepla home,Food,synthetic,hinglish,y
+coconut chutney pack,Food,synthetic,hinglish,y
+gajar halwa sweets,Food,synthetic,hinglish,y
+egg bhurji toast,Food,synthetic,hinglish,y
+paneer bhurji rice,Food,synthetic,hinglish,y
+roti butter shop,Food,synthetic,hinglish,y
+veg pulao pot,Food,synthetic,hinglish,y
+chana masala bowl,Food,synthetic,hinglish,y
+masala popcorn cinema,Food,synthetic,hinglish,y
+बाजार से सब्ज़ी,Food,synthetic,devanagari,y
+अमेज़न फ़्रेश दूध,Food,synthetic,devanagari,y
+डोमिनोज़ पिज़्ज़ा,Food,synthetic,devanagari,y
+तंदूरी चिकन लंच बॉक्स,Food,synthetic,devanagari,y
+कफ़े कॉफ़ी विथ मिल्कशेक,Food,synthetic,devanagari,y
+फूडपांडा बर्गर डिलिवरी,Food,synthetic,devanagari,y
+सुपरमार्केट राइस पैकेट,Food,synthetic,devanagari,y
+इटलीनॉइज़ पास्ता सॉस,Food,synthetic,devanagari,y
+मसाला चाय और बिस्कुट,Food,synthetic,devanagari,y
+नैनीटॉल स्नैक्स पैकेट,Food,synthetic,devanagari,y
+वोकआउट सॉसेज रैप,Food,synthetic,devanagari,y
+गोल्डन टॉफ़ी मिठाई,Food,synthetic,devanagari,y
+सुपरफूड क्विनोआ सलाद,Food,synthetic,devanagari,y
+बिलासपुर की दही,Food,synthetic,devanagari,y
+हॉटस्टार बर्गर मेन्यू,Food,synthetic,devanagari,n
+किंगफ़िश फिश फ्राई,Food,synthetic,devanagari,y
+मिर्ची पापड़ रिटेल,Food,synthetic,devanagari,y
+वेज़ी लसग्ना डिश,Food,synthetic,devanagari,y
+अडोबि पॉपकॉर्न,Food,synthetic,devanagari,n
+स्मार्ट किचन पनीर टिका,Food,synthetic,devanagari,y
+बेकरी ब्रेड लोफ,Food,synthetic,devanagari,y
+टिंडर बिस्किट पैक,Food,synthetic,devanagari,n
+डाल्मा राइस थाली,Food,synthetic,devanagari,y
+प्याज़ी पराठा स्ट्रीट फूड,Food,synthetic,devanagari,y
+पाव भाजी स्ट्रीट किचन,Food,synthetic,devanagari,y
+कोका-कोला के साथ पॉपकॉर्न,Food,synthetic,devanagari,y
+बाजार से ताज़ा आम,Food,synthetic,devanagari,y
+नंदिनी चाय और नुटेला सैंडविच,Food,synthetic,devanagari,y
+डोली बिस्किट पैकेट,Food,synthetic,devanagari,y
+केफ़े लाटे एप्पल पाई,Food,synthetic,devanagari,y
+वेज़िटेबल सूप डिलिवरी,Food,synthetic,devanagari,y
+जुसेस जूस बॉक्स,Food,synthetic,devanagari,y
+ताजा मटर पनीर,Food,synthetic,devanagari,y
+बुड़बक बिस्कुट,Food,synthetic,devanagari,n
+रिच बिस्किट्स पैकेज,Food,synthetic,devanagari,y
+जायफल राइस पुडिंग,Food,synthetic,devanagari,y
+कुकीज़ और दही मिश्रण,Food,synthetic,devanagari,y
+डिलाइट बिस्किट्स,Food,synthetic,devanagari,y
+सिल्वरनॉडल कस्टर्ड पाई,Food,synthetic,devanagari,y
+लिटिल इंडिया रोटी पैक,Food,synthetic,devanagari,y
+बाजार से ताज़ा पालक,Food,synthetic,devanagari,y
+क्रीमी सैंडविच बटर चिकन,Food,synthetic,devanagari,y
+फ्रेश फ्रूट सलाद,Food,synthetic,devanagari,y
+निवासी स्नैक बिस्किट,Food,synthetic,devanagari,y
+मैग्नीफाई सॉस के साथ पिज़्ज़ा,Food,synthetic,devanagari,y
+हैप्पी बाउल बाउल्ड राइस,Food,synthetic,devanagari,y
+टाटा चाय मसाला,Food,synthetic,devanagari,y
+पिंकी सॉस के साथ फ्राइड राइस,Food,synthetic,devanagari,y
+स्ट्रॉबेरी मिल्कशेक,Food,synthetic,devanagari,y
+Mithai box from sweet shop,Food,synthetic,tricky,y
+Corporate canteen tiffin,Food,synthetic,tricky,y
+Sambar powder bulk purchase,Food,synthetic,tricky,y
+Morning chai stall,Food,synthetic,tricky,y
+Packaged dal ready‑to‑cook,Food,synthetic,tricky,y
+Weekend brunch buffet,Food,synthetic,tricky,y
+Veggie snack pack,Food,synthetic,tricky,y
+Maggie noodles single‑serve,Food,synthetic,tricky,y
+Fruit basket delivery,Food,synthetic,tricky,y
+Home‑cooked lunch parcel,Food,synthetic,tricky,y
+Frozen paratha pack,Food,synthetic,tricky,y
+Organic turmeric rice,Food,synthetic,tricky,y
+Cafe latte refill,Food,synthetic,tricky,y
+Masala chai sachets,Food,synthetic,tricky,y
+Biryani bowl from office kitchen,Food,synthetic,tricky,y
+Dosa batter tub,Food,synthetic,tricky,y
+Protein bar from gym shop,Food,synthetic,tricky,y
+Cold brew coffee beans,Food,synthetic,tricky,y
+Paneer tikka sticks,Food,synthetic,tricky,y
+Pre‑made idli batter,Food,synthetic,tricky,y
+Gourmet cheese platter,Food,synthetic,tricky,y
+Milkshake mix sachet,Food,synthetic,tricky,y
+Veg cutlery set with sauce,Food,synthetic,tricky,n
+Spice‑infused popcorn bag,Food,synthetic,tricky,y
+Egg salad sandwich from deli,Food,synthetic,tricky,y
+Curry leaves packet,Food,synthetic,tricky,y
+Spiced roasted chickpeas pack,Food,synthetic,tricky,y
+Masala dosa takeaway box,Food,synthetic,tricky,y
+Herbal tea loose leaf sachet,Food,synthetic,tricky,y
+Bulk basmati rice bag,Food,synthetic,tricky,y
+Mixed nuts snack jar,Food,synthetic,tricky,y
+Methi thepla roll,Food,synthetic,tricky,y
+Chai masala powder sachet,Food,synthetic,tricky,y
+Instant poha mix sachet,Food,synthetic,tricky,y
+Vegetable cutlet frozen tray,Food,synthetic,tricky,y
+Mango pulp concentrate bottle,Food,synthetic,tricky,y
+Ready‑to‑heat sambar cup,Food,synthetic,tricky,y
+Paneer cubes for grilling,Food,synthetic,tricky,y
+Tiffin container with roti,Food,synthetic,tricky,y
+Coconut water flavored sachet,Food,synthetic,tricky,y
+Baked samosa pack,Food,synthetic,tricky,y
+Flavored ragi malt drink,Food,synthetic,tricky,y
+Turmeric latte powder,Food,synthetic,tricky,y
+Mughal chai concentrate,Food,synthetic,tricky,y
+Organic oat milk carton,Food,synthetic,tricky,y
+Savory millet flakes,Food,synthetic,tricky,y
+Kesar pistachio halwa tin,Food,synthetic,tricky,y
+Lentil soup powder sachet,Food,synthetic,tricky,y
+Spicy corn flakes snack,Food,synthetic,tricky,y
+Traditional sweet lassi pouch,Food,synthetic,tricky,y
+Uber Ride,Transport,synthetic,merchant,y
+Ola Cabs,Transport,synthetic,merchant,y
+Rapido Auto,Transport,synthetic,merchant,y
+IRCTC Train Ticket,Transport,synthetic,merchant,y
+Metro Card Recharge,Transport,synthetic,merchant,y
+Air India Flight,Transport,synthetic,merchant,y
+IndiGo Flight,Transport,synthetic,merchant,y
+Parking at BKC,Transport,synthetic,merchant,y
+Toll Plaza Mumbai,Transport,synthetic,merchant,y
+FASTag Recharge,Transport,synthetic,merchant,y
+Petrol Pump Shell,Transport,synthetic,merchant,y
+Fuel at Indian Oil,Transport,synthetic,merchant,y
+Bus Ticket KSRTC,Transport,synthetic,merchant,y
+Railway Reservation,Transport,synthetic,merchant,y
+Bangalore Metro,Transport,synthetic,merchant,y
+Delhi Metro,Transport,synthetic,merchant,y
+Metro Ticket Mumbai,Transport,synthetic,merchant,y
+Zoomcar Rental,Transport,synthetic,merchant,y
+Myles Car Service,Transport,synthetic,merchant,y
+Bike Service at TVS,Transport,synthetic,merchant,y
+Bike Wash at BikeWorx,Transport,synthetic,merchant,y
+Metro Pass Delhi,Transport,synthetic,merchant,y
+Ola Outstation,Transport,synthetic,merchant,y
+UberPOOL,Transport,synthetic,merchant,y
+Railway Food Carriage,Transport,synthetic,merchant,n
+Swiggy Delivery Bike,Transport,synthetic,merchant,n
+Paytm Payments Bank FASTag,Transport,synthetic,merchant,y
+Zoomcar Self Drive Delhi,Transport,synthetic,merchant,y
+Ola Share Ride,Transport,synthetic,merchant,y
+RedBus Ticket Chennai,Transport,synthetic,merchant,y
+RailYatri Train Pass,Transport,synthetic,merchant,y
+Yulu Scooter Rental,Transport,synthetic,merchant,y
+Ola Outstation Delhi,Transport,synthetic,merchant,y
+UberX Ride Pune,Transport,synthetic,merchant,y
+MobiKwik Metro Recharge,Transport,synthetic,merchant,y
+Bajaj Auto Fuel,Transport,synthetic,merchant,y
+Petrol Pump HP,Transport,synthetic,merchant,y
+Hyundai Car Wash,Transport,synthetic,merchant,y
+Ticket for Vistara Flight,Transport,synthetic,merchant,y
+Ticket for SpiceJet Flight,Transport,synthetic,merchant,y
+AirAsia Flight Booking,Transport,synthetic,merchant,y
+IRCTC Tatkal Ticket,Transport,synthetic,merchant,y
+MTR Bus Pass,Transport,synthetic,merchant,y
+Kolkata Metro Card,Transport,synthetic,merchant,y
+Bangalore BMTC Bus,Transport,synthetic,merchant,y
+Delhi DTC Bus,Transport,synthetic,merchant,y
+Paytm Taxi Delhi,Transport,synthetic,merchant,y
+Uber Bike Ride,Transport,synthetic,merchant,y
+Yatra Flight Booking,Transport,synthetic,merchant,y
+Railway Platform Ticket,Transport,synthetic,merchant,y
+auto ride to office,Transport,synthetic,plain,y
+fuel refill,Transport,synthetic,plain,y
+metro card topup,Transport,synthetic,plain,y
+bus fare downtown,Transport,synthetic,plain,y
+parking at mall,Transport,synthetic,plain,y
+toll plaza payment,Transport,synthetic,plain,y
+train ticket morning,Transport,synthetic,plain,y
+cab to airport,Transport,synthetic,plain,y
+bike service wash,Transport,synthetic,plain,y
+fuel station stop,Transport,synthetic,plain,y
+metro pass renewal,Transport,synthetic,plain,y
+bus to college,Transport,synthetic,plain,y
+parking garage fee,Transport,synthetic,plain,y
+auto fare home,Transport,synthetic,plain,y
+train to city,Transport,synthetic,plain,y
+fuel for two weeks,Transport,synthetic,plain,y
+cab for meeting,Transport,synthetic,plain,y
+metro ride evening,Transport,synthetic,plain,y
+toll for highway,Transport,synthetic,plain,y
+parking lot exit fee,Transport,synthetic,plain,y
+auto ride late night,Transport,synthetic,plain,y
+train reservation,Transport,synthetic,plain,y
+fuel topup,Transport,synthetic,plain,y
+cab shared ride,Transport,synthetic,plain,y
+metro station snack purchase,Food,synthetic,plain,y
+auto to market,Transport,synthetic,plain,y
+fuel stop on highway,Transport,synthetic,plain,y
+metro ticket morning,Transport,synthetic,plain,y
+bus to office,Transport,synthetic,plain,y
+parking near hospital,Transport,synthetic,plain,y
+toll for expressway,Transport,synthetic,plain,y
+train to suburb,Transport,synthetic,plain,y
+cab for grocery run,Transport,synthetic,plain,y
+bike wash service,Transport,synthetic,plain,y
+fuel at city pump,Transport,synthetic,plain,y
+bus fare to temple,Transport,synthetic,plain,y
+parking fee at mall,Transport,synthetic,plain,y
+auto ride to gym,Transport,synthetic,plain,y
+train commuter pass,Transport,synthetic,plain,y
+fuel for weekend trip,Transport,synthetic,plain,y
+cab to client site,Transport,synthetic,plain,y
+metro ride to park,Transport,synthetic,plain,y
+toll booth payment,Transport,synthetic,plain,y
+parking at office building,Transport,synthetic,plain,y
+auto for airport drop,Transport,synthetic,plain,y
+train reservation for weekend,Transport,synthetic,plain,y
+fuel top-up at station,Transport,synthetic,plain,y
+cab shared to stadium,Transport,synthetic,plain,y
+metro daily pass purchase,Transport,synthetic,plain,y
+Ola cab to office,Transport,synthetic,hinglish,y
+Metro token morning rush,Transport,synthetic,hinglish,y
+Fuel - petrol pump,Transport,synthetic,hinglish,y
+Auto ride to market,Transport,synthetic,hinglish,y
+Train ticket Mumbai local,Transport,synthetic,hinglish,y
+Parking fee mall,Transport,synthetic,hinglish,y
+Toll plaza highway,Transport,synthetic,hinglish,y
+Uber ride airport,Transport,synthetic,hinglish,y
+Bus fare to college,Transport,synthetic,hinglish,y
+Flight booking Delhi to Bangalore,Transport,synthetic,hinglish,y
+Railway reservation AC sleeper,Transport,synthetic,hinglish,y
+Metro recharge card,Transport,synthetic,hinglish,y
+Auto rickshaw night shift,Transport,synthetic,hinglish,y
+Car service oil change,Transport,synthetic,hinglish,y
+Taxi to hospital,Transport,synthetic,hinglish,y
+Bike fuel refill,Transport,synthetic,hinglish,y
+Metro monthly pass,Transport,synthetic,hinglish,y
+Parking garage downtown,Transport,synthetic,hinglish,y
+Bus stand auto stand,Transport,synthetic,hinglish,y
+Fuel diesel for generator,Transport,synthetic,hinglish,n
+Ride-share to friend's house,Transport,synthetic,hinglish,y
+Metro platform snack stall (commute),Food,synthetic,hinglish,y
+Parking fine,Transport,synthetic,hinglish,y
+Ola auto to office,Transport,synthetic,hinglish,y
+Metro card top-up,Transport,synthetic,hinglish,y
+Petrol pump full tank,Transport,synthetic,hinglish,y
+Auto rickshaw to market,Transport,synthetic,hinglish,y
+Local train Mumbai local,Transport,synthetic,hinglish,y
+Mall parking fee,Transport,synthetic,hinglish,y
+Highway toll plaza,Transport,synthetic,hinglish,y
+Uber to airport,Transport,synthetic,hinglish,y
+College bus fare,Transport,synthetic,hinglish,y
+Delhi‑Bangalore flight,Transport,synthetic,hinglish,y
+AC sleeper railway reservation,Transport,synthetic,hinglish,y
+Metro recharge swipe,Transport,synthetic,hinglish,y
+Night shift auto ride,Transport,synthetic,hinglish,y
+Car oil service,Transport,synthetic,hinglish,y
+Hospital taxi ride,Transport,synthetic,hinglish,y
+Bike petrol refill,Transport,synthetic,hinglish,y
+Monthly metro pass,Transport,synthetic,hinglish,y
+Downtown parking garage,Transport,synthetic,hinglish,y
+Bus stand auto pickup,Transport,synthetic,hinglish,y
+Generator diesel fill,Transport,synthetic,hinglish,n
+Friend's house ride‑share,Transport,synthetic,hinglish,y
+Commute snack stall metro,Food,synthetic,hinglish,y
+Parking violation fine,Transport,synthetic,hinglish,y
+Metro night card,Transport,synthetic,hinglish,y
+Metro last‑minute ticket,Transport,synthetic,hinglish,y
+City bus to office,Transport,synthetic,hinglish,y
+Railway platform food stall,Food,synthetic,hinglish,y
+ऑडि ओएलएएस पेट्रोल,Transport,synthetic,devanagari,y
+ओला कैब सुबह,Transport,synthetic,devanagari,y
+टाटा स्कूटर रिचार्ज,Transport,synthetic,devanagari,y
+IRCTC ट्रेन टिकट,Transport,synthetic,devanagari,y
+बायजु थोक बस किराया,Transport,synthetic,devanagari,n
+जिओ फाइबर इंटरनेट बिल,Utilities,synthetic,devanagari,y
+पेटीएम राइड शेयर,Transport,synthetic,devanagari,y
+हायर राइड मेट्रो पास,Transport,synthetic,devanagari,y
+सुपरफास्ट टोल भुगतान,Transport,synthetic,devanagari,y
+बजाज फास्टैग रिचार्ज,Transport,synthetic,devanagari,y
+Uber एक्सप्रेस टैक्सी,Transport,synthetic,devanagari,y
+ऑडि ऑटो राइड,Transport,synthetic,devanagari,y
+इंडियन रेल्वेज पास,Transport,synthetic,devanagari,y
+ह्यूंडई फ्यूल डिपो,Transport,synthetic,devanagari,y
+इंफिनिट बाईक सर्विस,Transport,synthetic,devanagari,y
+सिटी बस कुपन,Transport,synthetic,devanagari,y
+किंग्सहिल पार्किंग शुल्क,Transport,synthetic,devanagari,y
+सुपरमैप्स नेविगेशन प्लान,Transport,synthetic,devanagari,n
+एयर इंडिया फ्लाइट बुकिंग,Transport,synthetic,devanagari,y
+अमेज़न इको राइड,Transport,synthetic,devanagari,n
+ब्याज ट्रांसफर शुल्क,Other,synthetic,devanagari,y
+अल्ट्रा टैक्सी राइड,Transport,synthetic,devanagari,y
+ट्रेन स्लीपर क्लास,Transport,synthetic,devanagari,y
+बजट बाईक टायर बदलना,Transport,synthetic,devanagari,y
+न्यू मेट्रो कार्ड रिचार्ज,Transport,synthetic,devanagari,y
+ओला सिटी राइड,Transport,synthetic,devanagari,y
+ट्रेन इंट्रा स्टेट टिकट,Transport,synthetic,devanagari,y
+हाईवे टोल पेमेंट,Transport,synthetic,devanagari,y
+अस्ट्रा मेट्रो कार्ड रिचार्ज,Transport,synthetic,devanagari,y
+ऑडि एटीवी फ्यूल,Transport,synthetic,devanagari,y
+बिक्रीस्मार्ट सायकल सर्विस,Transport,synthetic,devanagari,y
+इंडियन एअरलाइन्स टिकट,Transport,synthetic,devanagari,y
+टाटा मोटर्स फ्यूल,Transport,synthetic,devanagari,y
+उबर राइड शेयर,Transport,synthetic,devanagari,y
+स्मार्टबाय बस पास,Transport,synthetic,devanagari,y
+पेट्रोल पंप पेटीएम,Transport,synthetic,devanagari,y
+सिटी साइकिल रेंटल,Transport,synthetic,devanagari,y
+फ्लाइट बुकिंग एयरएशिया,Transport,synthetic,devanagari,y
+मेट्रो रिचार्ज एपीएल,Transport,synthetic,devanagari,y
+ऑटो राइड कैब,Transport,synthetic,devanagari,y
+फास्टैग टोल रिचार्ज,Transport,synthetic,devanagari,y
+ट्रेन रेज़र एचसीआर,Transport,synthetic,devanagari,n
+टॉयोटा फ्यूल स्टेशन,Transport,synthetic,devanagari,y
+बिज़नेस क्लास फ्लाइट,Transport,synthetic,devanagari,y
+बजाज ऑटो सर्विसिंग,Transport,synthetic,devanagari,y
+हाईवे टोल एटीएम,Transport,synthetic,devanagari,y
+इंटरसिटी बस टिकट,Transport,synthetic,devanagari,y
+ट्रैवल कार्ड रिचार्ज,Transport,synthetic,devanagari,y
+ह्यूंडई मोटर रेंटल,Transport,synthetic,devanagari,y
+इंडियन रेल्वेज एसी टिकट,Transport,synthetic,devanagari,y
+Tollgate pass fee,Transport,synthetic,tricky,y
+Airport shuttle service,Transport,synthetic,tricky,y
+Bike maintenance oil,Transport,synthetic,tricky,y
+Ride‑share surge fare,Transport,synthetic,tricky,y
+Parking lot ticket,Transport,synthetic,tricky,y
+Fuel top‑up,Transport,synthetic,tricky,y
+Railway reservation tax,Transport,synthetic,tricky,y
+Auto‑rickshaw fare,Transport,synthetic,tricky,y
+Expressway toll,Transport,synthetic,tricky,y
+Vehicle wash subscription,Transport,synthetic,tricky,y
+Car rental deposit,Transport,synthetic,tricky,y
+Intercity bus reservation,Transport,synthetic,tricky,y
+Vehicle registration renewal,Transport,synthetic,tricky,y
+Fastag balance refill,Transport,synthetic,tricky,y
+Airport lounge access fee,Transport,synthetic,tricky,n
+Metro line extension fee,Transport,synthetic,tricky,y
+Bike parking permit,Transport,synthetic,tricky,y
+Taxi wait charge,Transport,synthetic,tricky,y
+Electric scooter charge,Transport,synthetic,tricky,y
+Railway platform fee,Transport,synthetic,tricky,y
+Metro ticket refund,Transport,synthetic,tricky,y
+Parking garage monthly pass,Transport,synthetic,tricky,y
+Vehicle emission test fee,Transport,synthetic,tricky,y
+Transit app subscription,Transport,synthetic,tricky,y
+Night shift cab fare,Transport,synthetic,tricky,y
+City loop pass renewal,Transport,synthetic,tricky,y
+Highway mileage reimbursement,Transport,synthetic,tricky,n
+Cross‑city shuttle booking,Transport,synthetic,tricky,y
+Ride‑share pooling fee,Transport,synthetic,tricky,y
+Metro card auto‑reload,Transport,synthetic,tricky,y
+Fuel surcharge for diesel,Transport,synthetic,tricky,y
+Interstate toll bridge fee,Transport,synthetic,tricky,y
+Bike carrier rental,Transport,synthetic,tricky,y
+Parking validation at mall,Transport,synthetic,tricky,y
+Carpool fuel contribution,Transport,synthetic,tricky,y
+Railway station lounge access,Transport,synthetic,tricky,n
+Taxi driver tip charge,Transport,synthetic,tricky,y
+Bus depot parking,Transport,synthetic,tricky,y
+Vehicle tyre rotation service,Transport,synthetic,tricky,y
+Metro station locker rent,Transport,synthetic,tricky,n
+Ride‑share cancellation penalty,Transport,synthetic,tricky,y
+Express train seat upgrade,Transport,synthetic,tricky,y
+Auto‑rickshaw driver allowance,Transport,synthetic,tricky,y
+Airport parking exit fee,Transport,synthetic,tricky,y
+Electric bike battery swap,Transport,synthetic,tricky,y
+Transit card replacement fee,Transport,synthetic,tricky,y
+Long‑haul truck toll,Transport,synthetic,tricky,y
+Metro line maintenance surcharge,Transport,synthetic,tricky,y
+Vehicle GPS tracking subscription,Transport,synthetic,tricky,y
+Reliance Trends shirt,Shopping,synthetic,merchant,y
+Big Bazaar cookware set,Shopping,synthetic,merchant,y
+Flipkart phone case,Shopping,synthetic,merchant,y
+Myntra sneakers,Shopping,synthetic,merchant,y
+Croma headphones,Shopping,synthetic,merchant,y
+Nykaa lipstick,Shopping,synthetic,merchant,y
+Amazon Kindle,Shopping,synthetic,merchant,y
+Chumbak wall art,Shopping,synthetic,merchant,y
+Voonik handbag,Shopping,synthetic,merchant,y
+Jabong sunglasses,Shopping,synthetic,merchant,y
+Tata CLiQ smartwatch,Shopping,synthetic,merchant,y
+Snapdeal home decor,Shopping,synthetic,merchant,y
+Paytm Mall lamp,Shopping,synthetic,merchant,y
+Ajio jeans,Shopping,synthetic,merchant,y
+Lenskart glasses,Shopping,synthetic,merchant,y
+Zara scarf,Shopping,synthetic,merchant,y
+Nykaa skincare kit,Shopping,synthetic,merchant,y
+Croma laptop sleeve,Shopping,synthetic,merchant,y
+Amazon Echo Dot,Shopping,synthetic,merchant,y
+Reliance Digital TV,Shopping,synthetic,merchant,y
+Bata sandals,Shopping,synthetic,merchant,y
+Big Bazaar detergent powder,Shopping,synthetic,merchant,y
+Zivame nightwear,Shopping,synthetic,merchant,y
+Chumbak mugs,Shopping,synthetic,merchant,y
+Voonik tote bag,Shopping,synthetic,merchant,y
+Myntra kurti,Shopping,synthetic,merchant,y
+Flipkart power bank,Shopping,synthetic,merchant,y
+Ajio leather jacket,Shopping,synthetic,merchant,y
+Amazon fire TV stick,Shopping,synthetic,merchant,y
+Reliance Digital blender,Shopping,synthetic,merchant,y
+Tata CLiQ gaming mouse,Shopping,synthetic,merchant,y
+Nykaa face mask pack,Shopping,synthetic,merchant,y
+Croma portable speaker,Shopping,synthetic,merchant,y
+Big Bazaar tea set,Shopping,synthetic,merchant,y
+Snapdeal yoga mat,Shopping,synthetic,merchant,y
+Paytm Mall curtains,Shopping,synthetic,merchant,y
+Zivame sports bra,Shopping,synthetic,merchant,y
+Voonik canvas tote,Shopping,synthetic,merchant,y
+Jabong winter coat,Shopping,synthetic,merchant,y
+Zara printed dress,Shopping,synthetic,merchant,y
+Chumbak cushion covers,Shopping,synthetic,merchant,y
+Bata formal shoes,Shopping,synthetic,merchant,y
+Reliance Trends sunglasses,Shopping,synthetic,merchant,y
+Amazon basics laptop bag,Shopping,synthetic,merchant,y
+Flipkart smart watch band,Shopping,synthetic,merchant,y
+Ajio silk scarf,Shopping,synthetic,merchant,y
+Nykaa hair oil,Shopping,synthetic,merchant,y
+Croma SSD drive,Shopping,synthetic,merchant,y
+Snapdeal decorative vase,Shopping,synthetic,merchant,y
+Paytm Mall table lamp,Shopping,synthetic,merchant,y
+new shoes,Shopping,synthetic,plain,y
+kitchen utensils,Shopping,synthetic,plain,y
+winter coat,Shopping,synthetic,plain,y
+birthday gift wrap,Shopping,synthetic,plain,y
+home decor lamp,Shopping,synthetic,plain,y
+socks and underwear,Shopping,synthetic,plain,y
+electronic charger,Shopping,synthetic,plain,y
+handbag replacement,Shopping,synthetic,plain,y
+school backpack,Shopping,synthetic,plain,y
+ceramic dinner set,Shopping,synthetic,plain,y
+watch battery,Shopping,synthetic,plain,y
+gym bag,Shopping,synthetic,plain,y
+face cream,Shopping,synthetic,plain,y
+phone case,Shopping,synthetic,plain,y
+garden tools,Shopping,synthetic,plain,y
+office chair cushion,Shopping,synthetic,plain,y
+gift for friend,Shopping,synthetic,plain,y
+silk tie,Shopping,synthetic,plain,y
+kids toy car,Shopping,synthetic,plain,y
+bedding sheets,Shopping,synthetic,plain,y
+wall art print,Shopping,synthetic,plain,y
+portable speaker,Shopping,synthetic,plain,y
+travel pillow,Shopping,synthetic,plain,y
+hair accessories,Shopping,synthetic,plain,y
+candles and incense,Shopping,synthetic,plain,y
+leather wallet,Shopping,synthetic,plain,y
+men's belt,Shopping,synthetic,plain,y
+women's sandals,Shopping,synthetic,plain,y
+kids winter hat,Shopping,synthetic,plain,y
+kitchen storage jars,Shopping,synthetic,plain,y
+table linen set,Shopping,synthetic,plain,y
+plastic food containers,Shopping,synthetic,plain,y
+ceramic coffee mugs,Shopping,synthetic,plain,y
+bathroom towel set,Shopping,synthetic,plain,y
+silk scarf,Shopping,synthetic,plain,y
+denim jacket,Shopping,synthetic,plain,y
+formal shirt,Shopping,synthetic,plain,y
+casual trousers,Shopping,synthetic,plain,y
+sports cap,Shopping,synthetic,plain,y
+sunglasses case,Shopping,synthetic,plain,y
+earrings set,Shopping,synthetic,plain,y
+necklace pendant,Shopping,synthetic,plain,y
+handcrafted wooden box,Shopping,synthetic,plain,y
+digital alarm clock,Shopping,synthetic,plain,y
+wall clock,Shopping,synthetic,plain,y
+bedside lamp,Shopping,synthetic,plain,y
+decorative cushions,Shopping,synthetic,plain,y
+foldable laundry basket,Shopping,synthetic,plain,y
+ceramic vase,Shopping,synthetic,plain,y
+metal picture frame,Shopping,synthetic,plain,y
+nike shoes,Shopping,synthetic,hinglish,y
+big bazar kapde,Shopping,synthetic,hinglish,y
+samsung phone accessories,Shopping,synthetic,hinglish,y
+myntra tote bag,Shopping,synthetic,hinglish,y
+poco headphones,Shopping,synthetic,hinglish,y
+flipkart kitchen set,Shopping,synthetic,hinglish,y
+amazon gift card,Other,synthetic,hinglish,y
+santoor soap pack,Shopping,synthetic,hinglish,y
+croma laptop charger,Shopping,synthetic,hinglish,y
+tata sky cable box,Shopping,synthetic,hinglish,n
+iphone case,Shopping,synthetic,hinglish,y
+zomato delivery bag,Shopping,synthetic,hinglish,n
+purse from lifestyle,Shopping,synthetic,hinglish,y
+home depot screwdriver set,Shopping,synthetic,hinglish,y
+adidas joggers,Shopping,synthetic,hinglish,y
+parle snack pack,Food,synthetic,hinglish,y
+samsung washing machine detergent,Shopping,synthetic,hinglish,y
+paragon watch,Shopping,synthetic,hinglish,y
+fabindia kurti,Shopping,synthetic,hinglish,y
+cocoblu water bottle,Shopping,synthetic,hinglish,y
+kurlon mattress cover,Shopping,synthetic,hinglish,y
+vivo phone screen protector,Shopping,synthetic,hinglish,y
+levis denim jacket,Shopping,synthetic,hinglish,y
+puma sports cap,Shopping,synthetic,hinglish,y
+boat rocker headphones,Shopping,synthetic,hinglish,y
+reliance digital fridge,Shopping,synthetic,hinglish,y
+nykaa makeup palette,Shopping,synthetic,hinglish,y
+saree from craftsvilla,Shopping,synthetic,hinglish,y
+rayban sunglasses,Shopping,synthetic,hinglish,y
+samsung galaxy case,Shopping,synthetic,hinglish,y
+pigeon baby set,Shopping,synthetic,hinglish,y
+titan watch strap,Shopping,synthetic,hinglish,y
+wrogn shirt,Shopping,synthetic,hinglish,y
+zara tote bag,Shopping,synthetic,hinglish,y
+ikea lamp,Shopping,synthetic,hinglish,y
+polo t‑shirt,Shopping,synthetic,hinglish,y
+bigbasket pantry items,Food,synthetic,hinglish,y
+paytm mall voucher,Other,synthetic,hinglish,y
+h&m scarf,Shopping,synthetic,hinglish,y
+samsung galaxy bud,Shopping,synthetic,hinglish,y
+nike sports bag,Shopping,synthetic,hinglish,y
+samsung tv mount,Shopping,synthetic,hinglish,y
+poco powerbank,Shopping,synthetic,hinglish,y
+लेडीज ब्लाउज़ Zara,Shopping,synthetic,devanagari,y
+पर्स मिंत्रा,Shopping,synthetic,devanagari,y
+स्मार्टफोन Samsung Galaxy,Shopping,synthetic,devanagari,y
+जिम जूते Nike,Shopping,synthetic,devanagari,y
+सिलिकॉन ब्रेसलेट Fossil,Shopping,synthetic,devanagari,y
+इलेक्ट्रिक केतली Philips,Shopping,synthetic,devanagari,y
+रसोई के बर्तन Tefal,Shopping,synthetic,devanagari,y
+डायपर पैक Huggies,Shopping,synthetic,devanagari,y
+ड्रेस गिफ्ट बोक्स,Shopping,synthetic,devanagari,y
+बिल्ली का टॉयज,Other,synthetic,devanagari,y
+ग्लासेस Ray-Ban,Shopping,synthetic,devanagari,y
+बेड शीट्स FabIndia,Shopping,synthetic,devanagari,y
+हेयर ड्रायर Panasonic,Shopping,synthetic,devanagari,y
+ग्लोसी बायोफ्यूल बॉल्ट,Shopping,synthetic,devanagari,n
+किचन चाकू Set,Shopping,synthetic,devanagari,y
+सॉक्स पैंट ब्रेसली,Shopping,synthetic,devanagari,n
+सिलिकॉन बॉटल Borosil,Shopping,synthetic,devanagari,y
+जुड़वाँ कान के झुमके,Shopping,synthetic,devanagari,y
+वॉटर फिल्टर Kent,Shopping,synthetic,devanagari,y
+ब्यूटी क्रीम L'Oreal,Shopping,synthetic,devanagari,y
+ट्रैवल बॅग Wildcraft,Shopping,synthetic,devanagari,y
+नोटबुक Moleskine,Shopping,synthetic,devanagari,y
+स्मार्ट वॉच Apple,Shopping,synthetic,devanagari,y
+इको फ्रेंडली बैग Baggit,Shopping,synthetic,devanagari,y
+डिज़ाइनर कुर्ता BIBA,Shopping,synthetic,devanagari,y
+लेदर बैग Coach,Shopping,synthetic,devanagari,y
+जुती ब्रांड Crocs,Shopping,synthetic,devanagari,y
+सिलिकॉन किचन ग्लास Borosil,Shopping,synthetic,devanagari,y
+मिनी सॉफ़्ट टॉय बॉल,Shopping,synthetic,devanagari,y
+वॉटर बॉटल CamelBak,Shopping,synthetic,devanagari,y
+ट्रेंडी कैप Uniqlo,Shopping,synthetic,devanagari,y
+इलेक्ट्रिक स्कूटर Xiaomi,Shopping,synthetic,devanagari,n
+बच्चों का स्कूल बैग,Shopping,synthetic,devanagari,y
+डिज़ाइनर पेंसिल केस,Shopping,synthetic,devanagari,y
+सॉफ्ट टॉवल सेट,Shopping,synthetic,devanagari,y
+फ़ैशन ब्रेसलेट H&M,Shopping,synthetic,devanagari,y
+डिज़ाइनर ज्वेलरी Titan,Shopping,synthetic,devanagari,y
+जिम बॉल फिटनेस,Shopping,synthetic,devanagari,y
+पॉकेट वॉलेट Fossil,Shopping,synthetic,devanagari,y
+कॉटन शर्ट Levis,Shopping,synthetic,devanagari,y
+एयर प्यूरीफ़ायर Dyson,Shopping,synthetic,devanagari,y
+इलेक्ट्रिक रेजर Gillette,Shopping,synthetic,devanagari,y
+फ्लिप फ्लॉप sandal,Shopping,synthetic,devanagari,y
+सिल्वर कंगन Bvlgari,Shopping,synthetic,devanagari,y
+वॉलपेपर डेकोर,Shopping,synthetic,devanagari,y
+किचन टॉवल सेट,Shopping,synthetic,devanagari,y
+स्मार्ट लाइट Philips Hue,Shopping,synthetic,devanagari,y
+इंटीरियर कुशन Covers,Shopping,synthetic,devanagari,y
+बॉयज़ जूते Puma,Shopping,synthetic,devanagari,y
+प्लास्टिक स्टोरेज बॉक्स IKEA,Shopping,synthetic,devanagari,y
+Bata shoes,Shopping,synthetic,tricky,y
+Anand’s silk saree,Shopping,synthetic,tricky,y
+Myntra order,Shopping,synthetic,tricky,y
+Sony headphones,Shopping,synthetic,tricky,y
+HomeChef cookware set,Shopping,synthetic,tricky,y
+Madhav electronics repair kit,Shopping,synthetic,tricky,y
+Luxe perfume,Shopping,synthetic,tricky,y
+Flipkart gift card,Other,synthetic,tricky,y
+Gadgets repair service,Shopping,synthetic,tricky,n
+Pearl necklace,Shopping,synthetic,tricky,y
+Kids school uniform,Shopping,synthetic,tricky,y
+Nikon camera lens,Shopping,synthetic,tricky,y
+Amazon basics batteries,Shopping,synthetic,tricky,y
+Coco lipstick,Shopping,synthetic,tricky,y
+Bajaj mixer grinder,Shopping,synthetic,tricky,y
+Ray-Ban sunglasses,Shopping,synthetic,tricky,y
+Myntra return shipping,Shopping,synthetic,tricky,n
+Urban Ladder sofa cushion,Shopping,synthetic,tricky,y
+Cosmetics refill pack,Shopping,synthetic,tricky,y
+Apple watch band,Shopping,synthetic,tricky,y
+KitchenAid stand mixer attachment,Shopping,synthetic,tricky,y
+Saree drape service,Other,synthetic,tricky,y
+Kalamkari cotton dupatta,Shopping,synthetic,tricky,y
+Zara blazer sale,Shopping,synthetic,tricky,y
+Anker power bank,Shopping,synthetic,tricky,y
+Myntra wishlist tote,Shopping,synthetic,tricky,y
+Myntra cart accessories,Shopping,synthetic,tricky,y
+Nike running shoes clearance,Shopping,synthetic,tricky,y
+Puma sports socks pack,Shopping,synthetic,tricky,y
+Dyson vacuum filter,Shopping,synthetic,tricky,y
+Levi's denim jacket,Shopping,synthetic,tricky,y
+Santoor organic soap set,Shopping,synthetic,tricky,y
+Titan watch strap replacement,Shopping,synthetic,tricky,y
+OnePlus phone case,Shopping,synthetic,tricky,y
+Adidas gym bag,Shopping,synthetic,tricky,y
+Brahmin jewellery box,Shopping,synthetic,tricky,y
+Sennheiser earphones,Shopping,synthetic,tricky,y
+Glamour hair straightener,Shopping,synthetic,tricky,y
+Myntra gift wrap fee,Shopping,synthetic,tricky,y
+Chumbak home décor lamp,Shopping,synthetic,tricky,y
+Bose speaker stand,Shopping,synthetic,tricky,y
+Myntra premium packaging,Shopping,synthetic,tricky,n
+Lenovo laptop sleeve,Shopping,synthetic,tricky,y
+Vaseline skin care pack,Shopping,synthetic,tricky,y
+Raymond formal shirt,Shopping,synthetic,tricky,y
+Silk tie collection,Shopping,synthetic,tricky,y
+BSES electricity bill,Utilities,synthetic,merchant,y
+JioFiber monthly,Utilities,synthetic,merchant,y
+Airtel prepaid recharge,Utilities,synthetic,merchant,y
+Tata Sky DTH recharge,Utilities,synthetic,merchant,y
+Reliance water supply,Utilities,synthetic,merchant,n
+Mahanagar gas refill,Utilities,synthetic,merchant,y
+BSNL landline payment,Utilities,synthetic,merchant,y
+Dish TV subscription,Utilities,synthetic,merchant,y
+Paytm Payments Bank fee,Other,synthetic,merchant,y
+Metro Rail card top‑up,Transport,synthetic,merchant,y
+Hyundai vehicle service,Transport,synthetic,merchant,y
+Ola cab parking,Transport,synthetic,merchant,y
+Metro metro ticket,Transport,synthetic,merchant,y
+Delhi Metro token,Transport,synthetic,merchant,y
+KSEB electricity,Utilities,synthetic,merchant,y
+Airtel broadband,Utilities,synthetic,merchant,y
+Vodafone Idea recharge,Utilities,synthetic,merchant,y
+Hindustan Power bill,Utilities,synthetic,merchant,y
+Smartline internet,Utilities,synthetic,merchant,y
+Aircel mobile bill,Utilities,synthetic,merchant,y
+Tata Power recharge,Utilities,synthetic,merchant,y
+Madhya Pradesh gas,Utilities,synthetic,merchant,y
+Bajaj Finserv loan EMI,Other,synthetic,merchant,y
+ICICI bank fees,Other,synthetic,merchant,y
+NHPC hydro bill,Utilities,synthetic,merchant,y
+Adani Electricity bill,Utilities,synthetic,merchant,y
+ACT Fibernet monthly,Utilities,synthetic,merchant,y
+Hathway internet recharge,Utilities,synthetic,merchant,y
+Airtel Xstream subscription,Utilities,synthetic,merchant,y
+Dish Network cable,Utilities,synthetic,merchant,y
+JioFiber broadband,Utilities,synthetic,merchant,y
+BSES Rajdhani power,Utilities,synthetic,merchant,y
+Power Grid electricity,Utilities,synthetic,merchant,y
+Mahanagar LPG refill,Utilities,synthetic,merchant,y
+BSNL broadband bill,Utilities,synthetic,merchant,y
+Airtel broadband data pack,Utilities,synthetic,merchant,y
+Vodafone Idea postpaid,Utilities,synthetic,merchant,y
+Airtel prepaid data,Utilities,synthetic,merchant,y
+JioPhone recharge,Utilities,synthetic,merchant,y
+Reliance JioFiber,Utilities,synthetic,merchant,y
+BSNL landline monthly,Utilities,synthetic,merchant,y
+ACT Fibernet data add‑on,Utilities,synthetic,merchant,y
+Hathway fiber plan,Utilities,synthetic,merchant,y
+Adani Gas refill,Utilities,synthetic,merchant,y
+Tata Power Delhi bill,Utilities,synthetic,merchant,y
+Madhya Pradesh Water,Utilities,synthetic,merchant,y
+IndusInd water supply,Utilities,synthetic,merchant,n
+electricity bill,Utilities,synthetic,plain,y
+water supply charge,Utilities,synthetic,plain,y
+LPG refill,Utilities,synthetic,plain,y
+home internet payment,Utilities,synthetic,plain,y
+mobile recharge,Utilities,synthetic,plain,y
+cable TV subscription,Utilities,synthetic,plain,y
+gas cylinder top‑up,Utilities,synthetic,plain,y
+broadband renewal,Utilities,synthetic,plain,y
+electricity meter fee,Utilities,synthetic,plain,y
+water tank cleaning,Utilities,synthetic,plain,y
+gas connection fee,Utilities,synthetic,plain,y
+router upgrade fee,Utilities,synthetic,plain,y
+mobile data pack,Utilities,synthetic,plain,y
+electricity late fee,Utilities,synthetic,plain,y
+water bill reminder,Utilities,synthetic,plain,y
+internet speed upgrade,Utilities,synthetic,plain,y
+mobile plan renewal,Utilities,synthetic,plain,y
+cable box maintenance,Utilities,synthetic,plain,y
+electricity usage surcharge,Utilities,synthetic,plain,y
+water service charge,Utilities,synthetic,plain,y
+gas leak inspection,Utilities,synthetic,plain,y
+internet annual fee,Utilities,synthetic,plain,y
+mobile prepaid topup,Utilities,synthetic,plain,y
+cable channel add‑on,Utilities,synthetic,plain,y
+electricity prepaid recharge,Utilities,synthetic,plain,y
+electricity connection charge,Utilities,synthetic,plain,y
+water meter reading fee,Utilities,synthetic,plain,y
+LPG cylinder refill,Utilities,synthetic,plain,y
+broadband monthly payment,Utilities,synthetic,plain,y
+mobile data renewal,Utilities,synthetic,plain,y
+cable network fee,Utilities,synthetic,plain,y
+gas supply refill,Utilities,synthetic,plain,y
+internet package renewal,Utilities,synthetic,plain,y
+mobile recharge pack,Utilities,synthetic,plain,y
+electricity service tax,Utilities,synthetic,plain,y
+water supply maintenance,Utilities,synthetic,plain,y
+gas service charge,Utilities,synthetic,plain,y
+router subscription fee,Utilities,synthetic,plain,y
+mobile plan topup,Utilities,synthetic,plain,y
+cable maintenance cost,Utilities,synthetic,plain,y
+electricity usage tax,Utilities,synthetic,plain,y
+water purification service,Utilities,synthetic,plain,n
+LPG cylinder service,Utilities,synthetic,plain,y
+broadband speed upgrade,Utilities,synthetic,plain,y
+mobile data add‑on,Utilities,synthetic,plain,y
+cable TV renewal,Utilities,synthetic,plain,y
+electricity reconnection fee,Utilities,synthetic,plain,y
+water tank service,Utilities,synthetic,plain,y
+gas pipeline inspection,Utilities,synthetic,plain,y
+internet annual subscription,Utilities,synthetic,plain,y
+electricity bill - Reliance Power,Utilities,synthetic,hinglish,y
+water supply fee - Nagar Nigam,Utilities,synthetic,hinglish,y
+LPG refill - HP gas,Utilities,synthetic,hinglish,y
+internet broadband - Airtel Xstream,Utilities,synthetic,hinglish,y
+mobile recharge - Jio prepaid,Utilities,synthetic,hinglish,y
+DTH recharge - Tata Sky,Utilities,synthetic,hinglish,y
+electricity meter maintenance,Utilities,synthetic,hinglish,y
+water tank cleaning service,Utilities,synthetic,hinglish,y
+gas connection renewal - Indane,Utilities,synthetic,hinglish,y
+broadband router rental,Utilities,synthetic,hinglish,y
+mobile data top-up - Vi,Utilities,synthetic,hinglish,y
+water bill online payment,Utilities,synthetic,hinglish,y
+LPG cylinder swap - Bharat Gas,Utilities,synthetic,hinglish,y
+internet speed upgrade - BSNL,Utilities,synthetic,hinglish,y
+mobile landline combo bill,Utilities,synthetic,hinglish,y
+DTH monthly pack - DishTV,Utilities,synthetic,hinglish,y
+electricity prepaid token,Utilities,synthetic,hinglish,y
+water sewerage charge,Utilities,synthetic,hinglish,y
+gas regulator service,Utilities,synthetic,hinglish,y
+fiber optic installation fee,Utilities,synthetic,hinglish,y
+mobile postpaid plan renewal,Utilities,synthetic,hinglish,y
+electricity consumer complaint fee,Utilities,synthetic,hinglish,y
+water meter replacement,Utilities,synthetic,hinglish,y
+LPG safety check service,Utilities,synthetic,hinglish,y
+bijli ka monthly bill,Utilities,synthetic,hinglish,y
+Nagar Nigam ka water tax,Utilities,synthetic,hinglish,y
+HP gas ka LPG refill,Utilities,synthetic,hinglish,y
+Airtel broadband monthly,Utilities,synthetic,hinglish,y
+Jio prepaid recharge,Utilities,synthetic,hinglish,y
+Tata Sky DTH pack,Utilities,synthetic,hinglish,y
+bijli meter service charge,Utilities,synthetic,hinglish,y
+Indane gas renewal fee,Utilities,synthetic,hinglish,y
+BSNL fiber install charge,Utilities,synthetic,hinglish,y
+Vi data top up,Utilities,synthetic,hinglish,y
+online water bill payment,Utilities,synthetic,hinglish,y
+Bharat Gas cylinder swap,Utilities,synthetic,hinglish,y
+Airtel Xstream speed boost,Utilities,synthetic,hinglish,y
+landline + mobile combo bill,Utilities,synthetic,hinglish,y
+DishTV monthly pack,Utilities,synthetic,hinglish,y
+bijli prepaid token,Utilities,synthetic,hinglish,y
+sewage service charge,Utilities,synthetic,hinglish,y
+gas regulator check,Utilities,synthetic,hinglish,y
+fiber optic setup fee,Utilities,synthetic,hinglish,y
+postpaid mobile plan renewal,Utilities,synthetic,hinglish,y
+consumer complaint fee for electricity,Utilities,synthetic,hinglish,y
+water meter new install,Utilities,synthetic,hinglish,y
+LPG safety inspection,Utilities,synthetic,hinglish,y
+electricity service surcharge,Utilities,synthetic,hinglish,y
+विज़ा बिल - Reliance Power,Utilities,synthetic,devanagari,n
+पानी का कनेक्शन शुल्क,Utilities,synthetic,devanagari,y
+LPG सिलेंडर रिफिल - Indian Oil,Utilities,synthetic,devanagari,y
+डिजिटल कनेक्शन - Airtel broadband,Utilities,synthetic,devanagari,y
+मोबाइल रिचार्ज - Jio,Utilities,synthetic,devanagari,y
+DTH सब्सक्रिप्शन - Tata Sky,Utilities,synthetic,devanagari,y
+इलेक्ट्रिसिटी मीटर रीडिंग,Utilities,synthetic,devanagari,y
+गैस टैंक टॉप‑अप - HP Gas,Utilities,synthetic,devanagari,y
+इंटरनेट पैकेज अपडेट - Vodafone,Utilities,synthetic,devanagari,y
+नल पानी का बिल,Utilities,synthetic,devanagari,y
+इलेक्ट्रिक फैन सर्विस शुल्क,Utilities,synthetic,devanagari,n
+स्मार्ट मीटर इंस्टॉलेशन शुल्क,Utilities,synthetic,devanagari,y
+सुर्य ऊर्जा सब्सक्रिप्शन,Utilities,synthetic,devanagari,y
+इंटरनेट डेटा रिचार्ज - BSNL,Utilities,synthetic,devanagari,y
+हाउसिंग सोसाइटी में पानी का शुल्क,Utilities,synthetic,devanagari,y
+गैस पाइप लीक फिक्सिंग,Utilities,synthetic,devanagari,y
+मोबाइल पोस्टपेड बिल - Airtel,Utilities,synthetic,devanagari,y
+डिज़ीटल टीवी रीफ़्रेश - DishTV,Utilities,synthetic,devanagari,y
+स्मार्ट मीटर रीडिंग शुल्क,Utilities,synthetic,devanagari,y
+इलेक्ट्रिक एसी सर्विस - ब्रीज़,Utilities,synthetic,devanagari,n
+वॉटर पम्प रखरखाव शुल्क,Utilities,synthetic,devanagari,y
+इंटरनेट राउटर रिप्लेसमेंट,Utilities,synthetic,devanagari,y
+क्लीन एनर्जी प्लान - Tata Power,Utilities,synthetic,devanagari,y
+डिज़ीटल लाइफ़स्टाइल सब्सक्रिप्शन - JioFiber,Utilities,synthetic,devanagari,y
+वॉटर टैंक क्लीनिंग,Utilities,synthetic,devanagari,y
+बिजली बिल - Tata Power,Utilities,synthetic,devanagari,y
+पानी का कनेक्शन रीफ़िल - Hindustan Water,Utilities,synthetic,devanagari,y
+गैस सिलेंडर बदलवाया - Bharat Gas,Utilities,synthetic,devanagari,y
+इंटरनेट पैकेज नवीनीकरण - Airtel Xstream,Utilities,synthetic,devanagari,y
+मोबाइल डेटा रिचार्ज - Vodafone Idea,Utilities,synthetic,devanagari,y
+DTH रीफ़्रेश - Dish TV,Utilities,synthetic,devanagari,y
+इलेक्ट्रिक कूलर सर्विस - Voltas,Utilities,synthetic,devanagari,n
+रसोई गैस रिफिल - HP Gas,Utilities,synthetic,devanagari,y
+इंटरनेट कनेक्शन अपडेट - JioFiber,Utilities,synthetic,devanagari,y
+पानी का मीटर पढ़ाई शुल्क,Utilities,synthetic,devanagari,y
+इलेक्ट्रिक पंखा सर्विस - Havells,Utilities,synthetic,devanagari,n
+स्मार्ट मीटर इंस्टॉल - PowerGrid,Utilities,synthetic,devanagari,y
+सोलर पैनल मेंटेनेंस - SunPower,Utilities,synthetic,devanagari,y
+इंटरनेट राउटर रिफर्बिश - TP-Link,Utilities,synthetic,devanagari,y
+लैंडलाइन बिल - BSNL,Utilities,synthetic,devanagari,y
+किचन गैस टैंक टॉप‑अप - Indane,Utilities,synthetic,devanagari,y
+इलेक्ट्रिक हीटर सर्विस - Usha,Utilities,synthetic,devanagari,n
+बिजली उपभोग रीडिंग - NTPC,Utilities,synthetic,devanagari,y
+पानी टैंक क्लीनिंग - Aquafresh,Utilities,synthetic,devanagari,y
+इंटरनेट मोडेम रिप्लेसमेंट - Cisco,Utilities,synthetic,devanagari,y
+इलेक्ट्रिक जेनरेटर फ्यूल - Mahindra,Utilities,synthetic,devanagari,n
+डिजिटल टीवी प्लान - Tata Play,Utilities,synthetic,devanagari,y
+स्मार्ट होम एन्क्लोजर - Philips,Utilities,synthetic,devanagari,n
+बिजली सप्लाई कॉन्ट्रैक्ट - PowerCo,Utilities,synthetic,devanagari,y
+पानी की पाइपलाइन लीक फिक्स - AquaTech,Utilities,synthetic,devanagari,y
+BSES bill payment,Utilities,synthetic,tricky,y
+Reliance Jio recharge,Utilities,synthetic,tricky,y
+Airtel broadband subscription,Utilities,synthetic,tricky,y
+Tata Power prepaid,Utilities,synthetic,tricky,y
+Water board levy,Utilities,synthetic,tricky,y
+DTH recharge for satellite TV,Utilities,synthetic,tricky,y
+Metro Wi‑Fi pass,Utilities,synthetic,tricky,n
+Smart meter reading adjustment,Utilities,synthetic,tricky,y
+Electricity surcharge fee,Utilities,synthetic,tricky,y
+Home internet data pack,Utilities,synthetic,tricky,y
+Landline line rental,Utilities,synthetic,tricky,y
+Gas cylinder service charge,Utilities,synthetic,tricky,y
+Cable TV subscription renewal,Utilities,synthetic,tricky,y
+Solar panel maintenance fee,Utilities,synthetic,tricky,y
+Utility tax on service charge,Utilities,synthetic,tricky,y
+Electricity late payment penalty,Utilities,synthetic,tricky,y
+Gas regulator replacement,Utilities,synthetic,tricky,y
+Internet router lease,Utilities,synthetic,tricky,y
+Water purifier filter purchase,Shopping,synthetic,tricky,y
+Energy conservation grant credit,Utilities,synthetic,tricky,n
+Utility service activation fee,Utilities,synthetic,tricky,y
+Prepaid electricity token,Utilities,synthetic,tricky,y
+Broadband router upgrade fee,Utilities,synthetic,tricky,y
+Gas leak inspection charge,Utilities,synthetic,tricky,y
+Mahanagar gas refill fee,Utilities,synthetic,tricky,y
+Monthly electric meter adjustment,Utilities,synthetic,tricky,y
+Fiber optic line installation charge,Utilities,synthetic,tricky,y
+Household water supply surcharge,Utilities,synthetic,tricky,y
+Monthly broadband usage fee,Utilities,synthetic,tricky,y
+Electricity consumption rebate,Utilities,synthetic,tricky,n
+Smart home hub subscription,Utilities,synthetic,tricky,n
+Residential LPG cylinder top‑up,Utilities,synthetic,tricky,y
+City water supply service fee,Utilities,synthetic,tricky,y
+Home Wi‑Fi hotspot plan,Utilities,synthetic,tricky,y
+Electricity balance transfer charge,Utilities,synthetic,tricky,n
+Water supply pressure boost fee,Utilities,synthetic,tricky,y
+Internet service maintenance fee,Utilities,synthetic,tricky,y
+Gas pipeline safety inspection,Utilities,synthetic,tricky,y
+Utility bill auto‑debit setup,Utilities,synthetic,tricky,n
+Residential power outage compensation,Utilities,synthetic,tricky,n
+Internet bandwidth upgrade cost,Utilities,synthetic,tricky,y
+Electricity demand charge,Utilities,synthetic,tricky,y
+Broadband modem rental fee,Utilities,synthetic,tricky,y
+Gas connection reconnection fee,Utilities,synthetic,tricky,y
+Utility meter calibration service,Utilities,synthetic,tricky,y
+Home network security subscription,Utilities,synthetic,tricky,n
+Water quality testing fee,Utilities,synthetic,tricky,y
+Electricity tariff revision adjustment,Utilities,synthetic,tricky,y
+Apollo Hospital,Health,synthetic,merchant,y
+MedPlus Pharmacy,Health,synthetic,merchant,y
+1mg medicines,Health,synthetic,merchant,y
+Fortis Hospital,Health,synthetic,merchant,y
+Dr Batra's clinic,Health,synthetic,merchant,y
+HealthKart supplements,Health,synthetic,merchant,y
+Apollo Dental,Health,synthetic,merchant,y
+Sun Pharma tablets,Health,synthetic,merchant,y
+Cipla prescription,Health,synthetic,merchant,y
+UrbanClap therapist,Health,synthetic,merchant,y
+CultFit membership,Health,synthetic,merchant,y
+CureFit subscription,Health,synthetic,merchant,y
+Practo consultation,Health,synthetic,merchant,y
+Netmeds order,Health,synthetic,merchant,y
+Vaidam ayurvedic,Health,synthetic,merchant,y
+Max Healthcare,Health,synthetic,merchant,y
+Dr Lal PathLabs test,Health,synthetic,merchant,y
+SRL Diagnostics,Health,synthetic,merchant,y
+Apollo Clinics,Health,synthetic,merchant,y
+HealthifyMe subscription,Health,synthetic,merchant,y
+YogaVas yoga class,Health,synthetic,merchant,y
+CureFit Gym,Health,synthetic,merchant,y
+Medanta cardiac checkup,Health,synthetic,merchant,y
+Wellness Forever spa,Health,synthetic,merchant,n
+Pharmeasy delivery,Health,synthetic,merchant,y
+Dr. Saneja Physiotherapy,Health,synthetic,merchant,y
+Aster Diagnostics blood test,Health,synthetic,merchant,y
+Dr. Khosla Ayurveda,Health,synthetic,merchant,y
+Wellness Clinic checkup,Health,synthetic,merchant,y
+Fitternity gym session,Health,synthetic,merchant,y
+MediAssist health insurance,Health,synthetic,merchant,y
+Patanjali Ayurvedic tablets,Health,synthetic,merchant,y
+Dr. Vikas ENT visit,Health,synthetic,merchant,y
+Curewell mental health app,Health,synthetic,merchant,y
+MediBuddy teleconsultation,Health,synthetic,merchant,y
+Niramaya wellness retreat,Health,synthetic,merchant,n
+Dr. Mehta eye checkup,Health,synthetic,merchant,y
+Nirog Street health camp,Health,synthetic,merchant,y
+Healthify subscription,Health,synthetic,merchant,y
+Dr. Reddy's medication,Health,synthetic,merchant,y
+Moksha Yoga class,Health,synthetic,merchant,y
+Apollo Pharmacy refill,Health,synthetic,merchant,y
+Dr. Shah physiotherapy,Health,synthetic,merchant,y
+MediBuddy prescription,Health,synthetic,merchant,y
+Curefit nutrition plan,Health,synthetic,merchant,y
+MediAssist claim processing,Health,synthetic,merchant,n
+Dr. Nair dental cleaning,Health,synthetic,merchant,y
+HealthifyMe diet plan,Health,synthetic,merchant,y
+Dr. Gupta cardiology visit,Health,synthetic,merchant,y
+doctor consultation,Health,synthetic,plain,y
+prescription medicines,Health,synthetic,plain,y
+blood test lab,Health,synthetic,plain,y
+dental cleaning,Health,synthetic,plain,y
+eye checkup,Health,synthetic,plain,y
+physiotherapy session,Health,synthetic,plain,y
+gym membership fee,Health,synthetic,plain,y
+vaccination dose,Health,synthetic,plain,y
+mental health counseling,Health,synthetic,plain,y
+surgery follow‑up visit,Health,synthetic,plain,y
+health insurance premium,Health,synthetic,plain,y
+supplement vitamins,Health,synthetic,plain,y
+allergy test,Health,synthetic,plain,y
+chest x‑ray,Health,synthetic,plain,y
+physician home visit,Health,synthetic,plain,y
+physiotherapy equipment rental,Health,synthetic,plain,y
+wellness check‑up,Health,synthetic,plain,y
+hospital admission fee,Health,synthetic,plain,y
+online therapy session,Health,synthetic,plain,y
+rehab therapy session,Health,synthetic,plain,y
+nutritionist consultation,Health,synthetic,plain,y
+health screening package,Health,synthetic,plain,y
+medical scan appointment,Health,synthetic,plain,y
+physician referral fee,Health,synthetic,plain,y
+clinic registration fee,Health,synthetic,plain,y
+family doctor visit,Health,synthetic,plain,y
+prescription refill,Health,synthetic,plain,y
+blood pressure check,Health,synthetic,plain,y
+cholesterol test,Health,synthetic,plain,y
+physiotherapy follow-up,Health,synthetic,plain,y
+yoga class fee,Health,synthetic,plain,y
+acupuncture session,Health,synthetic,plain,y
+orthopedic consultation,Health,synthetic,plain,y
+skin allergy cream,Health,synthetic,plain,y
+flu vaccine,Health,synthetic,plain,y
+covid test kit,Health,synthetic,plain,y
+mental health app subscription,Health,synthetic,plain,y
+dietitian advice,Health,synthetic,plain,y
+weight loss program,Health,synthetic,plain,y
+post‑surgery dressing supplies,Health,synthetic,plain,y
+hospital parking fee,Transport,synthetic,plain,y
+ambulance service charge,Health,synthetic,plain,y
+home nursing care,Health,synthetic,plain,y
+first‑aid kit purchase,Health,synthetic,plain,y
+hospital laundry service,Health,synthetic,plain,n
+medical waste disposal,Health,synthetic,plain,n
+wheelchair rental,Health,synthetic,plain,y
+hearing aid batteries,Health,synthetic,plain,y
+pregnancy test kit,Health,synthetic,plain,y
+blood sugar monitoring strips,Health,synthetic,plain,y
+doctor ki fees,Health,synthetic,hinglish,y
+hospital admission,Health,synthetic,hinglish,y
+tablet multivitamin purchase,Health,synthetic,hinglish,y
+dental cleaning session,Health,synthetic,hinglish,y
+eye checkup glasses,Health,synthetic,hinglish,y
+gym membership renewal,Health,synthetic,hinglish,y
+online health insurance premium,Health,synthetic,hinglish,y
+supplements whey protein,Health,synthetic,hinglish,y
+cold syrup purchase,Health,synthetic,hinglish,y
+allergy test report,Health,synthetic,hinglish,y
+weight loss diet plan,Health,synthetic,hinglish,y
+physician consultation telehealth,Health,synthetic,hinglish,y
+physio massage therapy,Health,synthetic,hinglish,y
+stethoscope purchase,Health,synthetic,hinglish,y
+first aid kit refill,Health,synthetic,hinglish,y
+sugar monitoring strips,Health,synthetic,hinglish,y
+flu vaccine at clinic,Health,synthetic,hinglish,y
+health checkup package,Health,synthetic,hinglish,y
+prescription eyeglasses,Health,synthetic,hinglish,y
+herbal ayurvedic tablets,Health,synthetic,hinglish,y
+doctor ki appointment,Health,synthetic,hinglish,y
+hospital lab test,Health,synthetic,hinglish,y
+multivitamin capsules,Health,synthetic,hinglish,y
+dental filling,Health,synthetic,hinglish,y
+eye doctor visit,Health,synthetic,hinglish,y
+gym fees for month,Health,synthetic,hinglish,y
+health insurance renewal,Health,synthetic,hinglish,y
+protein powder purchase,Health,synthetic,hinglish,y
+cold medicine sachet,Health,synthetic,hinglish,y
+allergy test lab,Health,synthetic,hinglish,y
+dietitian consultation,Health,synthetic,hinglish,y
+telemedicine call,Health,synthetic,hinglish,y
+stethoscope buying,Health,synthetic,hinglish,y
+first aid supplies,Health,synthetic,hinglish,y
+glucose test strips,Health,synthetic,hinglish,y
+flu jab injection,Health,synthetic,hinglish,y
+full body checkup,Health,synthetic,hinglish,y
+prescription glasses,Health,synthetic,hinglish,y
+ayurvedic kadha,Health,synthetic,hinglish,y
+blood pressure monitor,Health,synthetic,hinglish,y
+physician follow‑up,Health,synthetic,hinglish,y
+sugar control tablets,Health,synthetic,hinglish,y
+vitamin D injection,Health,synthetic,hinglish,y
+डॉ. अजय से परामर्श,Health,synthetic,devanagari,y
+Apollo Hospital में इलाज,Health,synthetic,devanagari,y
+Cipla दवाइयाँ खरीदी,Health,synthetic,devanagari,y
+फिटनेस जिम में सदस्यता,Health,synthetic,devanagari,y
+डेंटल क्लिनिक में सफ़ाई,Health,synthetic,devanagari,y
+EyeCheckup – लेंस बदलवाए,Health,synthetic,devanagari,y
+सप्लीमेंट्स – Himalaya प्रोटीन,Health,synthetic,devanagari,y
+टेस्ट रिपोर्ट – LabCorp रक्त परीक्षण,Health,synthetic,devanagari,y
+फिजियोथेरेपी सत्र – CarePhysio,Health,synthetic,devanagari,y
+सर्जरी शुल्क – Fortis,Health,synthetic,devanagari,y
+मेडिकल इन्श्योरेंस प्रीमियम – Star Health,Health,synthetic,devanagari,y
+ऑनलाइन डॉक्टर फ़ी – Practo,Health,synthetic,devanagari,y
+पेट के लिए वेटरिनरी चेक‑अप – VetsNow,Other,synthetic,devanagari,y
+हर्बल टॉनिक – Patanjali,Health,synthetic,devanagari,y
+बॉडी स्कैन – Max Healthcare,Health,synthetic,devanagari,y
+जॉइंट रिहैब – Physio Plus,Health,synthetic,devanagari,y
+"साइक्लिंग क्लास – FitIndia""",Health,synthetic,devanagari,y
+फिटनेस ट्रैकिंग ऐप – FitBit सब्सक्रिप्शन,Health,synthetic,devanagari,y
+सर्जिकल किट्स – Medline,Health,synthetic,devanagari,y
+हेयर ट्रांसप्लेंट कंसल्टेशन – DrHair,Health,synthetic,devanagari,y
+हेल्थ चेक‑अप पैकेज – Dr. Batra’s,Health,synthetic,devanagari,y
+विटामिन D सप्लाई – GNC,Health,synthetic,devanagari,y
+डायबिटीज टेस्ट – SRL Diagnostics,Health,synthetic,devanagari,y
+न्यूरोलॉजी फ़ॉलो‑अप – NeuroCare,Health,synthetic,devanagari,y
+काउंटी हेल्थ क्लब में योग क्लास,Health,synthetic,devanagari,y
+सर्जरी फॉलो‑अप – Medanta,Health,synthetic,devanagari,y
+दवाइयाँ – GlucoTrust पिल्स,Health,synthetic,devanagari,y
+फिजियो सत्र – RehabX,Health,synthetic,devanagari,y
+ऑनलाइन दवा ऑर्डर – 1mg,Health,synthetic,devanagari,y
+बायोटिक प्रोबायोटिक सप्लीमेंट – Yakult,Health,synthetic,devanagari,n
+रक्तचाप मॉनिटर – Omron खरीद,Health,synthetic,devanagari,y
+फ्रूट जूस डिटॉक्स – JuicePlus,Health,synthetic,devanagari,n
+पोषण परामर्श – NutriFit,Health,synthetic,devanagari,y
+ऑक्सीजन सिलिंडर किराया – AirLife,Health,synthetic,devanagari,y
+माइंडफुलनेस मेडिटेशन क्लास – Calm,Health,synthetic,devanagari,y
+क्लिनिक में रक्त शर्करा टेस्ट – AccuCheck,Health,synthetic,devanagari,y
+हाथ‑पैर की एक्स‑रे – Radiant,Health,synthetic,devanagari,y
+सर्जिकल पोस्ट‑ऑप देखभाल – SurgeCare,Health,synthetic,devanagari,y
+गर्भावस्था अल्ट्रासाउंड – Prenatal,Health,synthetic,devanagari,y
+इंट्रावेनस वाइटामिन इन्फ्यूजन – DripWell,Health,synthetic,devanagari,y
+हॉस्पिटल बेड चार्ज – CareBed,Health,synthetic,devanagari,y
+डॉक्टर रेफरल फीस – HealthLink,Health,synthetic,devanagari,y
+दंत सफ़ाई – Colgate क्लिनिक,Health,synthetic,devanagari,y
+इम्यूनिटी बूस्टर – Zincovit,Health,synthetic,devanagari,y
+फिजिकल थेरपी – MotionPlus,Health,synthetic,devanagari,y
+एंटी‑एजिंग क्रीम – L’Oreal,Shopping,synthetic,devanagari,y
+ऑडिटरी टेस्ट – HearWell,Health,synthetic,devanagari,y
+पॉलीफिलर इन्जेक्शन – Botox India,Health,synthetic,devanagari,n
+पेट के वैक्सीन – PetCare,Other,synthetic,devanagari,y
+ऑनलाइन योग सत्र – YogaVibe,Health,synthetic,devanagari,y
+Physio session,Health,synthetic,tricky,y
+Vitamin D supplement,Health,synthetic,tricky,y
+Dental cleaning fee,Health,synthetic,tricky,y
+Eye check‑up,Health,synthetic,tricky,y
+Annual health policy premium,Health,synthetic,tricky,y
+Blood test panel,Health,synthetic,tricky,y
+Chiropractic adjustment,Health,synthetic,tricky,y
+Allergy immunotherapy,Health,synthetic,tricky,y
+Mental wellness counseling,Health,synthetic,tricky,y
+Physician consultation,Health,synthetic,tricky,y
+Orthopedic brace purchase,Health,synthetic,tricky,y
+Vaccination drive fee,Health,synthetic,tricky,y
+Nutritional counseling,Health,synthetic,tricky,y
+Heart rate monitor purchase,Health,synthetic,tricky,y
+Medical scan report fee,Health,synthetic,tricky,y
+Therapeutic massage,Health,synthetic,tricky,y
+Health club membership renewal,Health,synthetic,tricky,y
+Prescription refill charge,Health,synthetic,tricky,y
+Dental crown work,Health,synthetic,tricky,y
+Vision therapy session,Health,synthetic,tricky,y
+Wellness retreat booking,Health,synthetic,tricky,n
+Medical alert bracelet,Health,synthetic,tricky,y
+Home health aide service,Health,synthetic,tricky,y
+Clinical trial participation fee,Health,synthetic,tricky,n
+Physiotherapy follow‑up visit,Health,synthetic,tricky,y
+Herbal immunity tonic purchase,Health,synthetic,tricky,y
+Orthodontic adjustment fee,Health,synthetic,tricky,y
+Dermatology skin test,Health,synthetic,tricky,y
+Cardiology stress test,Health,synthetic,tricky,y
+Ayurvedic consultation charge,Health,synthetic,tricky,y
+Geriatric care service,Health,synthetic,tricky,y
+Vaccination booster shot,Health,synthetic,tricky,y
+Specialist referral fee,Health,synthetic,tricky,y
+Medical device cleaning service,Health,synthetic,tricky,n
+Nutraceuticals bulk order,Health,synthetic,tricky,y
+Home physiotherapy kit,Health,synthetic,tricky,y
+Acupressure session,Health,synthetic,tricky,y
+Medical insurance co‑pay,Health,synthetic,tricky,y
+Blood pressure monitor rental,Health,synthetic,tricky,y
+Probiotic supplement subscription,Health,synthetic,tricky,y
+Therapeutic yoga class,Health,synthetic,tricky,y
+Clinical nutrition plan,Health,synthetic,tricky,y
+Psychiatric medication refill,Health,synthetic,tricky,y
+Occupational therapy session,Health,synthetic,tricky,y
+Home dialysis supplies,Health,synthetic,tricky,y
+Medical conference registration,Health,synthetic,tricky,n
+Allergy skin prick test,Health,synthetic,tricky,y
+Dental orthodontic retainer,Health,synthetic,tricky,y
+Wellness screening package,Health,synthetic,tricky,y
+Netflix subscription,Entertainment,synthetic,merchant,y
+Amazon Prime Video,Entertainment,synthetic,merchant,y
+Hotstar monthly,Entertainment,synthetic,merchant,y
+Spotify Premium,Entertainment,synthetic,merchant,y
+JioSaavn music,Entertainment,synthetic,merchant,y
+BookMyShow tickets,Entertainment,synthetic,merchant,y
+PVR Cinemas,Entertainment,synthetic,merchant,y
+Inox multiplex,Entertainment,synthetic,merchant,y
+Cinepolis show,Entertainment,synthetic,merchant,y
+Fun Cinemas,Entertainment,synthetic,merchant,y
+TicketNew concert,Entertainment,synthetic,merchant,y
+Eventbrite event,Entertainment,synthetic,merchant,y
+Zee5 subscription,Entertainment,synthetic,merchant,y
+Disney+ Hotstar,Entertainment,synthetic,merchant,y
+MX Player premium,Entertainment,synthetic,merchant,y
+Gaana Plus,Entertainment,synthetic,merchant,y
+YouTube Premium,Entertainment,synthetic,merchant,y
+PlayStation Store purchase,Entertainment,synthetic,merchant,y
+Xbox Game Pass,Entertainment,synthetic,merchant,y
+Steam game purchase,Entertainment,synthetic,merchant,y
+MPL fantasy league,Entertainment,synthetic,merchant,y
+Lords of the Ring board game,Entertainment,synthetic,merchant,y
+Board Game Café,Entertainment,synthetic,merchant,y
+Arcade Zone play,Entertainment,synthetic,merchant,y
+Kidzania entry,Entertainment,synthetic,merchant,y
+SonyLIV subscription,Entertainment,synthetic,merchant,y
+Voot Select plan,Entertainment,synthetic,merchant,y
+Hungama Music premium,Entertainment,synthetic,merchant,y
+JioCinema premium,Entertainment,synthetic,merchant,y
+Eros Now membership,Entertainment,synthetic,merchant,y
+Mubi streaming,Entertainment,synthetic,merchant,y
+Discovery+ India,Entertainment,synthetic,merchant,y
+AltBalaji subscription,Entertainment,synthetic,merchant,y
+Sun NXT plan,Entertainment,synthetic,merchant,y
+Hotstar Sports pack,Entertainment,synthetic,merchant,y
+Spotify Family,Entertainment,synthetic,merchant,y
+JioSaavn Plus,Entertainment,synthetic,merchant,y
+YouTube Music Premium,Entertainment,synthetic,merchant,y
+Apple Arcade,Entertainment,synthetic,merchant,y
+Google Play Games purchase,Entertainment,synthetic,merchant,y
+Steam Workshop DLC,Entertainment,synthetic,merchant,y
+Epic Games Store purchase,Entertainment,synthetic,merchant,y
+Xbox Live Gold,Entertainment,synthetic,merchant,y
+PlayStation Plus,Entertainment,synthetic,merchant,y
+Nintendo eShop game,Entertainment,synthetic,merchant,y
+Kochi International Film Festival ticket,Entertainment,synthetic,merchant,y
+Bangalore Comic Con entry,Entertainment,synthetic,merchant,y
+Lords of the Rings board game set,Entertainment,synthetic,merchant,y
+movie night tickets,Entertainment,synthetic,plain,y
+streaming subscription,Entertainment,synthetic,plain,y
+concert tickets,Entertainment,synthetic,plain,y
+amusement park entry,Entertainment,synthetic,plain,y
+online game purchase,Entertainment,synthetic,plain,y
+theatre show pass,Entertainment,synthetic,plain,y
+music concert ticket,Entertainment,synthetic,plain,y
+e-book subscription,Entertainment,synthetic,plain,y
+movie rental,Entertainment,synthetic,plain,y
+sports match ticket,Entertainment,synthetic,plain,y
+live comedy show,Entertainment,synthetic,plain,y
+video game subscription,Entertainment,synthetic,plain,y
+virtual reality arcade,Entertainment,synthetic,plain,y
+board game night,Entertainment,synthetic,plain,y
+music streaming fee,Entertainment,synthetic,plain,y
+festival entry fee,Entertainment,synthetic,plain,y
+online movie rental,Entertainment,synthetic,plain,y
+kids play area entry,Entertainment,synthetic,plain,y
+digital music album,Entertainment,synthetic,plain,y
+sports streaming service,Entertainment,synthetic,plain,y
+theatre play tickets,Entertainment,synthetic,plain,y
+online quiz competition entry,Entertainment,synthetic,plain,y
+arcade game credits,Entertainment,synthetic,plain,y
+movie marathon snack pack,Entertainment,synthetic,plain,n
+virtual concert ticket,Entertainment,synthetic,plain,y
+cinema tickets,Entertainment,synthetic,plain,y
+streaming service,Entertainment,synthetic,plain,y
+concert pass,Entertainment,synthetic,plain,y
+theme park ride,Entertainment,synthetic,plain,y
+game download,Entertainment,synthetic,plain,y
+playhouse tickets,Entertainment,synthetic,plain,y
+music gig entry,Entertainment,synthetic,plain,y
+ebook purchase,Entertainment,synthetic,plain,y
+film rental,Entertainment,synthetic,plain,y
+football match ticket,Entertainment,synthetic,plain,y
+comedy club entry,Entertainment,synthetic,plain,y
+gaming subscription,Entertainment,synthetic,plain,y
+VR arcade session,Entertainment,synthetic,plain,y
+board game purchase,Entertainment,synthetic,plain,y
+music app fee,Entertainment,synthetic,plain,y
+festival pass,Entertainment,synthetic,plain,y
+online movie stream,Entertainment,synthetic,plain,y
+kids activity fee,Entertainment,synthetic,plain,y
+digital album buy,Entertainment,synthetic,plain,y
+sports channel subscription,Entertainment,synthetic,plain,y
+theatre tickets,Entertainment,synthetic,plain,y
+quiz contest entry,Entertainment,synthetic,plain,y
+arcade token,Entertainment,synthetic,plain,y
+movie binge pack,Entertainment,synthetic,plain,n
+virtual show ticket,Entertainment,synthetic,plain,y
+Bollywood movie ticket,Entertainment,synthetic,hinglish,y
+Zee5 monthly plan,Entertainment,synthetic,hinglish,y
+cricket match ticket,Entertainment,synthetic,hinglish,y
+golf club membership,Entertainment,synthetic,hinglish,y
+PVR multiplex popcorn,Entertainment,synthetic,hinglish,n
+Myntra fashion show entry,Entertainment,synthetic,hinglish,n
+online gaming credits,Entertainment,synthetic,hinglish,y
+Binge watch party,Entertainment,synthetic,hinglish,y
+bookstore e-book purchase,Entertainment,synthetic,hinglish,y
+local theater play,Entertainment,synthetic,hinglish,y
+Karaoke night,Entertainment,synthetic,hinglish,y
+gaming console game download,Entertainment,synthetic,hinglish,y
+cafe live music night,Entertainment,synthetic,hinglish,y
+sports bar match viewing,Entertainment,synthetic,hinglish,y
+city zoo entry pass,Entertainment,synthetic,hinglish,y
+museum annual pass,Entertainment,synthetic,hinglish,y
+indie film festival,Entertainment,synthetic,hinglish,y
+concert streaming service,Entertainment,synthetic,hinglish,y
+Disney+ Hotstar plan,Entertainment,synthetic,hinglish,y
+Gaana music subscription,Entertainment,synthetic,hinglish,y
+JioSaavn premium,Entertainment,synthetic,hinglish,y
+Spotify family plan,Entertainment,synthetic,hinglish,y
+Netflix binge night,Entertainment,synthetic,hinglish,y
+Netflix सदस्यता,Entertainment,synthetic,devanagari,y
+पिक्चर हॉल टिकट,Entertainment,synthetic,devanagari,y
+Amazon Prime Video प्लान,Entertainment,synthetic,devanagari,y
+सिटी मॉल में मूवी देखी,Entertainment,synthetic,devanagari,y
+पानीपत में लाइव कॉन्सर्ट,Entertainment,synthetic,devanagari,y
+जुड़वाँ सिनेमा मैटिन,Entertainment,synthetic,devanagari,y
+Spotify प्रीमियम सब्सक्रिप्शन,Entertainment,synthetic,devanagari,y
+ऑनलाइन गेमिंग रिचार्ज,Entertainment,synthetic,devanagari,y
+फिल्म फेस्टिवल एंट्री,Entertainment,synthetic,devanagari,y
+हॉलीवुड बॉलिवुड मिलन शो,Entertainment,synthetic,devanagari,y
+बॉलीवुड डांस क्लास,Entertainment,synthetic,devanagari,n
+बच्चों के लिए थीम पार्क प्रवेश,Entertainment,synthetic,devanagari,y
+बजट में एनीमे स्ट्रीमिंग,Entertainment,synthetic,devanagari,y
+इंडिया टूरिज़्म पर वर्चुअल टूर,Entertainment,synthetic,devanagari,y
+अमेज़न Kindle ईबुक खरीद,Entertainment,synthetic,devanagari,y
+संगीत महोत्सव टिकट,Entertainment,synthetic,devanagari,y
+फ़्लिकर्स फ़िल्म क्लब सदस्यता,Entertainment,synthetic,devanagari,y
+ऑफ़लाइन बोर्ड गेम नाइट,Entertainment,synthetic,devanagari,y
+बॉक्सिंग मैच लाइव स्ट्रीम,Entertainment,synthetic,devanagari,y
+कॉमिक्स कॉन्वेंशन एंट्री,Entertainment,synthetic,devanagari,y
+इंट्रानेट पर पॉडकास्ट सब्सक्रिप्शन,Entertainment,synthetic,devanagari,y
+पार्क में सैर और पिकनिक,Entertainment,synthetic,devanagari,y
+स्थानीय थिएटर नाटक टिकट,Entertainment,synthetic,devanagari,y
+ऑनलाइन योगा क्लास रीकॉर्डिंग,Health,synthetic,devanagari,y
+स्मार्ट टीवी पर फिल्म रेंटल,Entertainment,synthetic,devanagari,y
+अमरावती सिनेमा में सर्दी की फिल्म,Entertainment,synthetic,devanagari,y
+Disney+ Hotstar प्लान,Entertainment,synthetic,devanagari,y
+जुड़वाँ सिनेमा में दोपहर शो,Entertainment,synthetic,devanagari,y
+स्ट्राइप्स गेमिंग क्रेडिट,Entertainment,synthetic,devanagari,y
+पॉपकॉर्न के साथ थिएटर नाइट,Entertainment,synthetic,devanagari,y
+स्टारबक्स में लाइव म्यूजिक इवेंट,Entertainment,synthetic,devanagari,n
+पॉडकास्ट प्रीमियम सदस्यता,Entertainment,synthetic,devanagari,y
+ऑनलाइन बिंगो टूनामेंट,Entertainment,synthetic,devanagari,y
+ट्रेंडिंग इन्फ्लुएंसर कॉन्सर्ट,Entertainment,synthetic,devanagari,y
+किड्स प्ले एरिया एंट्री,Entertainment,synthetic,devanagari,y
+इंडियन क्लासिकल संगीत महोत्सव,Entertainment,synthetic,devanagari,y
+क्लासिक बोर्ड गेम क्लब मीटिंग,Entertainment,synthetic,devanagari,y
+फिटनेस डांस ऑनलाइन क्लास,Health,synthetic,devanagari,y
+यूट्यूब प्रीमियम सब्सक्रिप्शन,Entertainment,synthetic,devanagari,y
+वर्ल्ड सिनेमा फेस्टिवल पास,Entertainment,synthetic,devanagari,y
+ऑनलाइन जॉज प्ले स्टेशन,Entertainment,synthetic,devanagari,n
+बॉलिंग अलायंस में गेम्स,Entertainment,synthetic,devanagari,y
+वर्चुअल रियलिटी एस्केप रूम,Entertainment,synthetic,devanagari,y
+टिकटॉक क्रिएटर फेस्ट,Entertainment,synthetic,devanagari,y
+ट्रिविया नाइट एंट्री,Entertainment,synthetic,devanagari,y
+संगीत स्ट्रीमिंग प्लेयर रिचार्ज,Entertainment,synthetic,devanagari,y
+इंडो-डांस वर्कशॉप,Entertainment,synthetic,devanagari,n
+बच्चों की एनिमेशन क्लास,Other,synthetic,devanagari,y
+क्लासिक कार रेस लाइव स्ट्रीम,Entertainment,synthetic,devanagari,y
+क्लासिक सिटीकॉम एपीसोड रेंटल,Entertainment,synthetic,devanagari,y
+Cineplex Saturday night,Entertainment,synthetic,tricky,y
+Board game night rental,Entertainment,synthetic,tricky,y
+Live jazz lounge,Entertainment,synthetic,tricky,y
+Season pass amusement park,Entertainment,synthetic,tricky,y
+Online puzzle subscription,Entertainment,synthetic,tricky,y
+Karaoke bar booking,Entertainment,synthetic,tricky,y
+Theater matinee tickets,Entertainment,synthetic,tricky,y
+Interactive museum exhibit,Entertainment,synthetic,tricky,y
+Digital art commission,Entertainment,synthetic,tricky,n
+Music festival ground pass,Entertainment,synthetic,tricky,y
+Comedy club stand‑up,Entertainment,synthetic,tricky,y
+Streaming service gift card,Entertainment,synthetic,tricky,n
+Arcade token pack,Entertainment,synthetic,tricky,y
+Outdoor cinema experience,Entertainment,synthetic,tricky,y
+E‑sports tournament entry,Entertainment,synthetic,tricky,y
+Audiobook monthly credit,Entertainment,synthetic,tricky,y
+Kids play zone entry,Entertainment,synthetic,tricky,y
+Virtual concert livestream,Entertainment,synthetic,tricky,y
+Laser tag arena booking,Entertainment,synthetic,tricky,y
+Escape room challenge,Entertainment,synthetic,tricky,y
+Cultural dance workshop,Entertainment,synthetic,tricky,n
+Seasonal theater workshop,Entertainment,synthetic,tricky,n
+Mobile game in‑app purchase,Entertainment,synthetic,tricky,y
+Night market street performances,Entertainment,synthetic,tricky,y
+VR headset game pass,Entertainment,synthetic,tricky,y
+Seasonal light show tickets,Entertainment,synthetic,tricky,y
+Interactive storytelling session,Entertainment,synthetic,tricky,y
+Comic convention entry pass,Entertainment,synthetic,tricky,y
+Pop‑up art gallery opening,Entertainment,synthetic,tricky,y
+Live coding hackathon viewing,Entertainment,synthetic,tricky,n
+Digital escape puzzle download,Entertainment,synthetic,tricky,y
+Outdoor music jam session,Entertainment,synthetic,tricky,y
+Historical reenactment tour,Entertainment,synthetic,tricky,y
+Premium podcast subscription,Entertainment,synthetic,tricky,y
+Museum audio guide purchase,Entertainment,synthetic,tricky,y
+Virtual reality escape room,Entertainment,synthetic,tricky,y
+Live trivia night entry,Entertainment,synthetic,tricky,y
+Seasonal fireworks viewing spot,Entertainment,synthetic,tricky,y
+Indie film festival pass,Entertainment,synthetic,tricky,y
+Artisan craft fair admission,Entertainment,synthetic,tricky,y
+Mobile AR scavenger hunt,Entertainment,synthetic,tricky,y
+Live dance streaming subscription,Entertainment,synthetic,tricky,y
+Community theater rehearsal ticket,Entertainment,synthetic,tricky,y
+Online magic show access,Entertainment,synthetic,tricky,y
+Seasonal carnival ride pass,Entertainment,synthetic,tricky,y
+Retro gaming night entry,Entertainment,synthetic,tricky,y
+Interactive language immersion game,Entertainment,synthetic,tricky,n
+Outdoor poetry slam event,Entertainment,synthetic,tricky,y
+Magicbricks rent,Other,synthetic,merchant,y
+NSE fee payment,Other,synthetic,merchant,y
+DonateIndia charity,Other,synthetic,merchant,y
+Lakme salon service,Other,synthetic,merchant,y
+HouseHelp daily wages,Other,synthetic,merchant,y
+Udaan laundry,Other,synthetic,merchant,y
+LIC life policy,Other,synthetic,merchant,y
+HDFC loan EMI,Other,synthetic,merchant,y
+SBI bank charges,Other,synthetic,merchant,y
+Income tax filing,Other,synthetic,merchant,y
+PetShop food supply,Other,synthetic,merchant,y
+Cash withdrawal ATM,Other,synthetic,merchant,y
+Gift cash transfer,Other,synthetic,merchant,y
+Society maintenance fee,Other,synthetic,merchant,y
+College tuition fee,Other,synthetic,merchant,y
+NGO donation portal,Other,synthetic,merchant,y
+Salon XYZ haircut,Other,synthetic,merchant,y
+Maid service monthly,Other,synthetic,merchant,y
+Laundry hub pickup,Other,synthetic,merchant,y
+Mortgage repayment,Other,synthetic,merchant,y
+Insurance premium renewal,Other,synthetic,merchant,y
+Property tax payment,Other,synthetic,merchant,y
+Pet grooming service,Other,synthetic,merchant,y
+Cash gift to friend,Other,synthetic,merchant,y
+Society parking fee,Other,synthetic,merchant,y
+RentKraft monthly,Other,synthetic,merchant,y
+UrbanClap house help,Other,synthetic,merchant,y
+Paytm education fee,Other,synthetic,merchant,y
+Flipkart gift card purchase,Other,synthetic,merchant,y
+Zomato gift voucher,Other,synthetic,merchant,y
+BigBasket grocery credit,Other,synthetic,merchant,n
+PayU loan repayment,Other,synthetic,merchant,y
+Axis bank service charge,Other,synthetic,merchant,y
+Amazon Prime subscription,Entertainment,synthetic,merchant,y
+BiggBoss show ticket,Entertainment,synthetic,merchant,y
+IRCTC travel insurance,Other,synthetic,merchant,y
+OYO rent deposit,Other,synthetic,merchant,y
+Paytm cash transfer,Other,synthetic,merchant,y
+PayLater EMI,Other,synthetic,merchant,y
+Paytm utility bill,Utilities,synthetic,merchant,y
+PhonePe donation to cause,Other,synthetic,merchant,y
+Paytm society dues,Other,synthetic,merchant,y
+Paytm property tax,Other,synthetic,merchant,y
+Paytm personal loan interest,Other,synthetic,merchant,y
+Paytm credit card fee,Other,synthetic,merchant,y
+Paytm health insurance premium,Health,synthetic,merchant,y
+Paytm life insurance premium,Other,synthetic,merchant,y
+Paytm car loan EMI,Other,synthetic,merchant,y
+Paytm loan processing fee,Other,synthetic,merchant,y
+Paytm insurance claim settlement,Other,synthetic,merchant,n
+monthly rent payment,Other,synthetic,plain,y
+school tuition fee,Other,synthetic,plain,y
+charity donation,Other,synthetic,plain,y
+salon haircut,Other,synthetic,plain,y
+maid salary,Other,synthetic,plain,y
+laundry service,Other,synthetic,plain,y
+life insurance premium,Other,synthetic,plain,y
+personal loan EMI,Other,synthetic,plain,y
+bank service charge,Other,synthetic,plain,y
+property tax,Other,synthetic,plain,y
+pet food supply,Other,synthetic,plain,y
+cash withdrawal,Other,synthetic,plain,y
+gift to friend,Other,synthetic,plain,y
+electricity deposit,Utilities,synthetic,plain,y
+water connection fee,Utilities,synthetic,plain,y
+internet installation charge,Utilities,synthetic,plain,y
+mobile recharge top‑up,Utilities,synthetic,plain,y
+gas cylinder refill,Utilities,synthetic,plain,y
+home cleaning service,Other,synthetic,plain,y
+garden landscaping,Other,synthetic,plain,y
+security guard salary,Other,synthetic,plain,y
+mortgage interest payment,Other,synthetic,plain,y
+annual membership fee,Other,synthetic,plain,y
+apartment society maintenance,Other,synthetic,plain,y
+annual property insurance,Other,synthetic,plain,y
+school bus fee,Other,synthetic,plain,y
+college hostel rent,Other,synthetic,plain,y
+gym annual subscription,Health,synthetic,plain,y
+monthly library dues,Other,synthetic,plain,y
+parking space rent,Transport,synthetic,plain,y
+vehicle loan repayment,Other,synthetic,plain,y
+credit card annual fee,Other,synthetic,plain,y
+tax consultant charges,Other,synthetic,plain,y
+legal advisory fee,Other,synthetic,plain,y
+visa application charge,Other,synthetic,plain,y
+passport renewal fee,Other,synthetic,plain,y
+homeowner association fee,Other,synthetic,plain,y
+security system subscription,Other,synthetic,plain,y
+childcare daycare fee,Other,synthetic,plain,y
+elderly care assistance,Other,synthetic,plain,y
+home renovation loan interest,Other,synthetic,plain,y
+mortgage processing charge,Other,synthetic,plain,y
+investment advisory fee,Other,synthetic,plain,y
+wealth management fee,Other,synthetic,plain,y
+personal tax filing service,Other,synthetic,plain,y
+charter flight booking fee,Transport,synthetic,plain,y
+wedding planner service,Other,synthetic,plain,y
+council waste collection fee,Other,synthetic,plain,y
+mahal ka kiraya,Other,synthetic,hinglish,y
+school fees September,Other,synthetic,hinglish,y
+society maintenance charge,Other,synthetic,hinglish,y
+bank loan EMI,Other,synthetic,hinglish,y
+pet shop kharche,Other,synthetic,hinglish,y
+donation to temple,Other,synthetic,hinglish,y
+electricity bill backup,Utilities,synthetic,hinglish,y
+water bill March,Utilities,synthetic,hinglish,y
+mobile recharge prepaid,Utilities,synthetic,hinglish,y
+DTH subscription renewal,Utilities,synthetic,hinglish,y
+tax filing fees,Other,synthetic,hinglish,y
+home loan interest,Other,synthetic,hinglish,y
+house help salary,Other,synthetic,hinglish,y
+cable TV upgrade,Utilities,synthetic,hinglish,y
+pet food monthly,Other,synthetic,hinglish,y
+gift cash to friend,Other,synthetic,hinglish,y
+charity event donation,Other,synthetic,hinglish,y
+property tax quarterly,Other,synthetic,hinglish,y
+school tuition April,Other,synthetic,hinglish,y
+society cleaning fee,Other,synthetic,hinglish,y
+pet grooming session,Other,synthetic,hinglish,y
+temple donation,Other,synthetic,hinglish,y
+electricity backup charge,Utilities,synthetic,hinglish,y
+water supply bill,Utilities,synthetic,hinglish,y
+mobile prepaid recharge,Utilities,synthetic,hinglish,y
+DTH renewal fee,Utilities,synthetic,hinglish,y
+tax filing charge,Other,synthetic,hinglish,y
+home loan interest payment,Other,synthetic,hinglish,y
+maid salary monthly,Other,synthetic,hinglish,y
+cable upgrade fee,Utilities,synthetic,hinglish,y
+cash gift to buddy,Other,synthetic,hinglish,y
+charity fundraiser donation,Other,synthetic,hinglish,y
+property tax due,Other,synthetic,hinglish,y
+laundry service weekly,Other,synthetic,hinglish,y
+car loan installment,Other,synthetic,hinglish,y
+education workshop fee,Other,synthetic,hinglish,y
+pet vaccination cost,Other,synthetic,hinglish,y
+घर किराया जुलाई,Other,synthetic,devanagari,y
+विद्यालय फीस,Other,synthetic,devanagari,y
+बच्चों की ट्यूशन फीस,Other,synthetic,devanagari,y
+नियमित दान,Other,synthetic,devanagari,y
+सैलून हेयरकट,Other,synthetic,devanagari,y
+सैलून मैनीक्योर,Other,synthetic,devanagari,y
+घर की सफाई शुल्क,Other,synthetic,devanagari,y
+वॉशिंग मशीन लाँड्री,Other,synthetic,devanagari,y
+जीवन बीमा प्रीमियम,Other,synthetic,devanagari,y
+होम लोन EMI,Other,synthetic,devanagari,y
+बैंक सेवा शुल्क,Other,synthetic,devanagari,y
+आयकर रिटर्न फ़ाइलिंग शुल्क,Other,synthetic,devanagari,y
+पेट फूड बिल,Other,synthetic,devanagari,y
+पेट वैक्सीन,Other,synthetic,devanagari,y
+समाज रखरखाव शुल्क,Other,synthetic,devanagari,y
+सुरक्षा गार्ड वेतन,Other,synthetic,devanagari,y
+बिजली बोर्ड बिल भुगतान,Utilities,synthetic,devanagari,y
+सामुदायिक सभा खर्च,Other,synthetic,devanagari,y
+पार्किंग गैरेज सदस्यता,Other,synthetic,devanagari,y
+साइकल रखरखाव,Transport,synthetic,devanagari,y
+प्लंबर मरम्मत शुल्क,Other,synthetic,devanagari,y
+गैस सिलिंडर रेफ़िल,Utilities,synthetic,devanagari,y
+कुर्सी मरम्मत,Other,synthetic,devanagari,y
+सामाजिक दान कार्यक्रम,Other,synthetic,devanagari,y
+गिफ्ट कार्ड खरीद,Other,synthetic,devanagari,y
+मासिक रेंट अप्रैल,Other,synthetic,devanagari,y
+कॉलेज ट्यूशन फीस,Other,synthetic,devanagari,y
+न्यायालय शुल्क,Other,synthetic,devanagari,y
+ऑनलाइन कोर्स फीस,Other,synthetic,devanagari,y
+सामुदायिक फंड योगदान,Other,synthetic,devanagari,y
+गृहभाड़े जमा,Other,synthetic,devanagari,y
+डॉक्टर कंसल्टेशन शुल्क,Health,synthetic,devanagari,y
+पेंशन फंड जमा,Other,synthetic,devanagari,y
+ब्याज भुगतान,Other,synthetic,devanagari,y
+कर्ज़ EMI,Other,synthetic,devanagari,y
+सामाजिक कार्य दान,Other,synthetic,devanagari,y
+हाउसकीपिंग वेतन,Other,synthetic,devanagari,y
+पार्क में बुकिंग शुल्क,Other,synthetic,devanagari,y
+क्लब सदस्यता शुल्क,Other,synthetic,devanagari,y
+सुरक्षा कैमरा रखरखाव,Other,synthetic,devanagari,y
+सुरक्षा गार्ड ओवरटाइम,Other,synthetic,devanagari,y
+ऑफ़िस किराया,Other,synthetic,devanagari,y
+इंटीरियर डेकोर खर्च,Other,synthetic,devanagari,n
+वेल्डिंग सेवा शुल्क,Other,synthetic,devanagari,y
+साइबर सुरक्षा सॉफ़्टवेयर लाइसेंस,Other,synthetic,devanagari,y
+शिक्षा सहायता अनुदान,Other,synthetic,devanagari,n
+निवेश सलाहकार शुल्क,Other,synthetic,devanagari,y
+फ्लायर प्रिंटिंग खर्च,Other,synthetic,devanagari,n
+इंटर्नशिप स्टाइपेंड,Other,synthetic,devanagari,n
+ड्राइंग क्लास फीस,Other,synthetic,devanagari,y
+monthly lease payment,Other,synthetic,tricky,y
+charity contribution,Other,synthetic,tricky,y
+hair styling session,Other,synthetic,tricky,y
+maid service fee,Other,synthetic,tricky,y
+dry cleaning pickup,Other,synthetic,tricky,y
+property tax installment,Other,synthetic,tricky,y
+maintenance of society,Other,synthetic,tricky,y
+insurance premium payment,Other,synthetic,tricky,y
+security deposit for apartment,Other,synthetic,tricky,y
+school bus charge,Other,synthetic,tricky,y
+water purifier filter replacement,Shopping,synthetic,tricky,y
+membership dues for club,Other,synthetic,tricky,y
+vehicle parking subscription,Transport,synthetic,tricky,y
+home internet upgrade fee,Utilities,synthetic,tricky,y
+council levy for street cleaning,Other,synthetic,tricky,y
+annual health checkup package,Health,synthetic,tricky,y
+baby sitter stipend,Other,synthetic,tricky,y
+online course enrollment,Other,synthetic,tricky,y
+recreational league fee,Other,synthetic,tricky,n
+utility deposit for new connection,Utilities,synthetic,tricky,y
+co‑working desk lease,Other,synthetic,tricky,y
+property management fee,Other,synthetic,tricky,y
+annual property levy,Other,synthetic,tricky,y
+office cleaning contract,Other,synthetic,tricky,y
+studio space rent,Other,synthetic,tricky,y
+school tuition installment,Other,synthetic,tricky,y
+college library fine,Other,synthetic,tricky,y
+donation to local school,Other,synthetic,tricky,y
+charitable fund transfer,Other,synthetic,tricky,y
+tax filing assistance fee,Other,synthetic,tricky,y
+society water surcharge,Other,synthetic,tricky,y
+pet boarding fee,Other,synthetic,tricky,y
+cash withdrawal fee,Other,synthetic,tricky,y
+gift card purchase for relatives,Other,synthetic,tricky,y
+home renovation contractor payment,Other,synthetic,tricky,y
+laundry service subscription,Other,synthetic,tricky,y
+household staff salary,Other,synthetic,tricky,y
+community event sponsorship,Other,synthetic,tricky,y
+pet insurance premium,Other,synthetic,tricky,y
+deposit for rental bike,Transport,synthetic,tricky,y
