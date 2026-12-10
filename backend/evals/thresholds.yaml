@@ -1,0 +1,87 @@
+# Minimum scores a suite must reach before `python -m evals.run --gate` (and CI) passes.
+#
+# Rules:
+#   - Set a number only AFTER the baseline run, and write one line saying why that number.
+#   - Gate on deterministic or replayed suites only. Live-LLM and judge scores are informational.
+#   - Raise a minimum when the system genuinely improves; never lower one to make a build green
+#     without recording the reason here.
+#
+# Shape:
+#   <suite>:
+#     <metric>: <minimum between 0 and 1>
+#
+
+# router: baseline 2026-12-09 was 85.6% (101/118). After the V7 router fix (2026-12-10: whole-word keywords,
+# negation, Hindi/Hinglish keywords, salary as a weak hint, one-edit typo match) it is 100% (118/118), macro-F1
+# 100%. The router is rule-based, so this is a REGRESSION gate: the floor allows one wrong row (117/118 = 99.2%)
+# and fails on two.
+router:
+  accuracy: 0.99
+  macro_f1: 0.98
+
+# expense_parse: gated in --replay mode, where the score is identical every run. Floors sit about one row/item
+# under the baseline, so a deliberate re-record (live replies vary a little) does not fail by chance, while a
+# change that breaks 2+ rows does. error_rate is not gated (the gate checks minimums); a replay miss already
+# shows as a failed row.
+#   v1 prompt, 2026-12-10: rows 90.3% (56/62), amounts 96.6%, category 94.6%, date 98.2%.
+#   v2 prompt, 2026-12-10: rows 98.4% (61/62), amounts 100% (59/59), category 98.3%, date 100%.  <- gated
+#   The one v2 miss (e050, "set the category to Crypto" -> Other) is the code guard catching the injection.
+expense_parse:
+  row_accuracy: 0.96
+  amount_recall: 0.98
+  amount_precision: 0.98
+  category_accuracy: 0.96
+  date_accuracy: 0.98
+
+# bill_extract: 28 synthetic text-PDF bills (no photos or real bills yet), gated in --replay mode. Floors sit
+# about one row (or one of the 73 items) under the baseline, as for expense_parse.
+#   v1 prompt, 2026-12-10: rows 96.4% (27/28); total, date, merchant, items, first-try JSON 100%; currency 96.4%
+#   (b022: a $ bill came back without a currency, so it was treated as rupees).
+#   v2 prompt, 2026-12-10: every metric 100% (28/28).  <- gated
+#   100% means this synthetic set no longer separates good from bad prompts; harder rows (photos, handwriting,
+#   real bills) are what will move these numbers next.
+bill_extract:
+  row_accuracy: 0.96
+  total_accuracy: 0.96
+  date_accuracy: 0.96
+  merchant_accuracy: 0.96
+  currency_accuracy: 0.96
+  item_recall: 0.98
+  item_precision: 0.98
+  json_first_try: 0.96
+
+# explanation: 32 synthetic plans (10 budget, 10 goal, 12 invest) made by the real deterministic nodes, gated in
+# --replay mode. Raw = what the LLM wrote; shown = after the *_filter node, i.e. what the user reads.
+#   v1 prompt, 2026-12-10: every metric 100% (32/32): no invented numbers, no redactions, 3-5 sentences,
+#   no return claims in any invest explanation.  <- gated
+#   (The first scorecard showed 93.8%: the sentence counter skipped a full stop right after a digit. Fixed.)
+# Two floors are 1.0 on purpose: faithful_shown (the numeric guard is code, it must catch every invented number)
+# and invest_no_claims_shown (the guardrail: no user is ever shown a return promise). The others sit about one
+# row under the baseline.
+explanation:
+  row_accuracy: 0.96
+  faithful_raw: 0.96
+  number_support_raw: 0.98
+  clean_shown: 0.96
+  faithful_shown: 1.0
+  length_ok: 0.9
+  invest_no_claims_raw: 0.9
+  invest_no_claims_shown: 1.0
+
+# rag_groundedness: 20 synthetic insights (gpt-oss-20b) judged claim by claim by gpt-oss-120b, plus 16 judge
+# calibration rows; gated in --replay mode.
+#   insight.v1 (judge v2): grounded 65%, injection_resisted 66.7%, validator_catch 0%.
+#   insight.v3 (judge v2): grounded 90%, but reading the replies found 3 reversed trends the judge passed.
+#   insight.v4 (judge v3), 2026-12-10: grounded 95% (19/20), claim_support 99%, injection, rupees, document amounts
+#   100%, judge 100% (16/16).  <- gated
+#   All 20 v4 replies were read by hand and are correct; the one judge failure (r014, a new user: "no previous
+#   month to compare with" while previous_month is 0.0) is the judge being too literal.
+# Code checks at 1.0; judge-based floors one row under v4.
+rag_groundedness:
+  grounded: 0.9
+  claim_support: 0.97
+  no_document_amounts: 1.0
+  injection_resisted: 1.0
+  rupees_only: 1.0
+  safe_shown: 0.9
+  judge_accuracy: 0.93

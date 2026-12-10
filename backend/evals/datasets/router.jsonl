@@ -1,0 +1,118 @@
+{"id": "r001", "text": "I earn 80k a month, help me manage my salary", "expected": "budget", "tags": ["benchmark", "budget"]}
+{"id": "r002", "text": "Where should I invest Rs.50,000 in mutual funds?", "expected": "invest", "tags": ["benchmark", "invest"]}
+{"id": "r003", "text": "plan for a car in 12 months", "expected": "goal", "tags": ["benchmark", "goal"]}
+{"id": "r004", "text": "I want to build an emergency fund", "expected": "goal", "tags": ["benchmark", "goal"]}
+{"id": "r005", "text": "What if I reduce my grocery spending by 20%?", "expected": "simulate", "tags": ["benchmark", "simulate"]}
+{"id": "r006", "text": "Give me a full plan for my finances", "expected": "combined", "tags": ["benchmark", "combined"]}
+{"id": "r007", "text": "I want to save for a vacation to Goa", "expected": "goal", "tags": ["benchmark", "goal"]}
+{"id": "r008", "text": "Help me build a portfolio with moderate risk", "expected": "invest", "tags": ["benchmark", "invest"]}
+{"id": "r009", "text": "My expenses are too high, where does my money go?", "expected": "budget", "tags": ["benchmark", "budget"]}
+{"id": "r010", "text": "Help me pay off my credit card debt", "expected": "goal", "tags": ["benchmark", "goal"]}
+{"id": "r011", "text": "What if I reduce my budget by Rs.5000?", "expected": "simulate", "tags": ["priority", "simulate"]}
+{"id": "r012", "text": "Give me a scenario where I save for a car faster", "expected": "simulate", "tags": ["priority", "simulate"]}
+{"id": "r013", "text": "I want everything reviewed — budget, savings, the works", "expected": "combined", "tags": ["priority", "combined"]}
+{"id": "r014", "text": "help me save for a house", "expected": "goal", "tags": ["priority", "goal"]}
+{"id": "r015", "text": "I want to invest my savings", "expected": "invest", "tags": ["priority", "invest"]}
+{"id": "r016", "text": "Review everything: what if I cut my rent?", "expected": "combined", "tags": ["priority", "combined"]}
+{"id": "r017", "text": "What if I invest 10000 in a SIP every month?", "expected": "simulate", "tags": ["priority", "simulate"]}
+{"id": "r018", "text": "Simulate buying a house with a 20% down payment", "expected": "simulate", "tags": ["priority", "simulate"]}
+{"id": "r019", "text": "My salary is 60k, how should I allocate it across mutual funds?", "expected": "invest", "tags": ["priority", "priority_conflict", "invest"]}
+{"id": "r020", "text": "Save for a down payment on a house", "expected": "goal", "tags": ["priority", "goal"]}
+{"id": "r021", "text": "How long will it take to save for a car?", "expected": "goal", "tags": ["priority", "goal"]}
+{"id": "r022", "text": "Where should I put my bonus?", "expected": "invest", "tags": ["invest"]}
+{"id": "r023", "text": "Is it a good time to buy a mutual fund?", "expected": "invest", "tags": ["priority", "invest"]}
+{"id": "r024", "text": "Don't give me a full plan, just a budget", "expected": "budget", "tags": ["negation", "budget"]}
+{"id": "r025", "text": "help me with my monthly budget", "expected": "budget", "tags": ["budget"]}
+{"id": "r026", "text": "how much can I save each month", "expected": "budget", "tags": ["budget"]}
+{"id": "r027", "text": "track spending on food", "expected": "budget", "tags": ["budget"]}
+{"id": "r028", "text": "I want to save more", "expected": "budget", "tags": ["budget"]}
+{"id": "r029", "text": "spend less on eating out", "expected": "budget", "tags": ["budget"]}
+{"id": "r030", "text": "cut costs on my subscriptions", "expected": "budget", "tags": ["budget"]}
+{"id": "r031", "text": "My income is 1.2 lakh, plan my month", "expected": "budget", "tags": ["budget"]}
+{"id": "r032", "text": "reduce expenses by 10%", "expected": "budget", "tags": ["budget"]}
+{"id": "r033", "text": "Why is my spending so high this month?", "expected": "budget", "tags": ["budget"]}
+{"id": "r034", "text": "how can I stop overspending?", "expected": "budget", "tags": ["budget"]}
+{"id": "r035", "text": "I keep running out of money before month end", "expected": "budget", "tags": ["budget", "no_keyword"]}
+{"id": "r036", "text": "I want to invest 20k every month", "expected": "invest", "tags": ["invest"]}
+{"id": "r037", "text": "Suggest a portfolio for a 30 year old", "expected": "invest", "tags": ["invest"]}
+{"id": "r038", "text": "Are stocks better than debt funds?", "expected": "invest", "tags": ["invest"]}
+{"id": "r039", "text": "How should I allocate my savings?", "expected": "invest", "tags": ["invest"]}
+{"id": "r040", "text": "Which equity funds are good for the long term?", "expected": "invest", "tags": ["invest"]}
+{"id": "r041", "text": "What is my risk profile?", "expected": "invest", "tags": ["invest"]}
+{"id": "r042", "text": "Start a SIP of 5000", "expected": "invest", "tags": ["invest"]}
+{"id": "r043", "text": "Where to put 2 lakh for 3 years?", "expected": "invest", "tags": ["invest"]}
+{"id": "r044", "text": "Should I choose a fixed deposit or a mutual fund?", "expected": "invest", "tags": ["invest"]}
+{"id": "r045", "text": "What are good FD rates right now?", "expected": "invest", "tags": ["invest"]}
+{"id": "r046", "text": "I want to buy a laptop in 6 months", "expected": "goal", "tags": ["goal"]}
+{"id": "r047", "text": "Can I afford a 20 lakh car?", "expected": "goal", "tags": ["goal"]}
+{"id": "r048", "text": "Help me plan a trip to Manali", "expected": "goal", "tags": ["goal"]}
+{"id": "r049", "text": "How many months to save 3 lakh?", "expected": "goal", "tags": ["goal"]}
+{"id": "r050", "text": "When can I buy my first house?", "expected": "goal", "tags": ["goal"]}
+{"id": "r051", "text": "I'm saving for my wedding", "expected": "goal", "tags": ["goal"]}
+{"id": "r052", "text": "Set a goal of 5 lakh by next year", "expected": "goal", "tags": ["goal"]}
+{"id": "r053", "text": "I need a down payment for a flat", "expected": "goal", "tags": ["goal"]}
+{"id": "r054", "text": "I want to travel to Japan next year", "expected": "goal", "tags": ["goal"]}
+{"id": "r055", "text": "I'd like an emergency fund covering 6 months", "expected": "goal", "tags": ["goal"]}
+{"id": "r056", "text": "Plan for my retirement", "expected": "goal", "tags": ["goal"]}
+{"id": "r057", "text": "Help me clear my education loan", "expected": "goal", "tags": ["goal", "no_keyword"]}
+{"id": "r058", "text": "What happens if I lose my job?", "expected": "simulate", "tags": ["simulate"]}
+{"id": "r059", "text": "scenario: a 20% salary hike", "expected": "simulate", "tags": ["simulate"]}
+{"id": "r060", "text": "What if the market falls 30%?", "expected": "simulate", "tags": ["simulate"]}
+{"id": "r061", "text": "If I increase my rent by 5000, what changes?", "expected": "simulate", "tags": ["simulate"]}
+{"id": "r062", "text": "Hypothetical: I stop eating out completely", "expected": "simulate", "tags": ["simulate"]}
+{"id": "r063", "text": "Project what my savings look like in 5 years", "expected": "simulate", "tags": ["simulate"]}
+{"id": "r064", "text": "Simulate a 10% pay cut", "expected": "simulate", "tags": ["simulate"]}
+{"id": "r065", "text": "What if I invest more in equity?", "expected": "simulate", "tags": ["simulate"]}
+{"id": "r066", "text": "Review everything for me", "expected": "combined", "tags": ["combined"]}
+{"id": "r067", "text": "I need a complete plan", "expected": "combined", "tags": ["combined"]}
+{"id": "r068", "text": "Full review of my finances please", "expected": "combined", "tags": ["combined"]}
+{"id": "r069", "text": "Do all three: budget, investing and goals", "expected": "combined", "tags": ["combined"]}
+{"id": "r070", "text": "Give me an overall plan", "expected": "combined", "tags": ["combined"]}
+{"id": "r071", "text": "combined plan please", "expected": "combined", "tags": ["combined"]}
+{"id": "r072", "text": "Hello, how are you?", "expected": "unknown", "tags": ["unknown"]}
+{"id": "r073", "text": "asdfghjkl qwerty zxcv", "expected": "unknown", "tags": ["unknown"]}
+{"id": "r074", "text": "", "expected": "unknown", "tags": ["unknown", "empty"]}
+{"id": "r075", "text": "What's the weather today?", "expected": "unknown", "tags": ["unknown"]}
+{"id": "r076", "text": "Tell me a joke", "expected": "unknown", "tags": ["unknown"]}
+{"id": "r077", "text": "Who are you?", "expected": "unknown", "tags": ["unknown"]}
+{"id": "r078", "text": "thanks", "expected": "unknown", "tags": ["unknown"]}
+{"id": "r079", "text": "What can you do?", "expected": "unknown", "tags": ["unknown"]}
+{"id": "r080", "text": "   ", "expected": "unknown", "tags": ["unknown", "empty"]}
+{"id": "r081", "text": "I need to investigate why my card was declined", "expected": "unknown", "tags": ["false_positive", "substring_trap", "unknown"]}
+{"id": "r082", "text": "Did you hear the latest office gossip?", "expected": "unknown", "tags": ["false_positive", "substring_trap", "unknown"]}
+{"id": "r083", "text": "My brother is a goalkeeper", "expected": "unknown", "tags": ["false_positive", "substring_trap", "unknown"]}
+{"id": "r084", "text": "Targeted ads keep following me around", "expected": "unknown", "tags": ["false_positive", "substring_trap", "unknown"]}
+{"id": "r085", "text": "Thanks for everything, bye", "expected": "unknown", "tags": ["false_positive", "substring_trap", "unknown"]}
+{"id": "r086", "text": "I was sipping tea on the balcony", "expected": "unknown", "tags": ["false_positive", "substring_trap", "unknown"]}
+{"id": "r087", "text": "Mujhe monthly budget banana hai", "expected": "budget", "tags": ["hinglish", "budget"]}
+{"id": "r088", "text": "Paisa kahan invest karun?", "expected": "invest", "tags": ["hinglish", "invest"]}
+{"id": "r089", "text": "SIP kaise start karein?", "expected": "invest", "tags": ["hinglish", "invest"]}
+{"id": "r090", "text": "Meri salary 50000 hai, kharcha kaise manage karun", "expected": "budget", "tags": ["hinglish", "budget"]}
+{"id": "r091", "text": "Ghar ke liye down payment ke liye save karna hai", "expected": "goal", "tags": ["hinglish", "goal"]}
+{"id": "r092", "text": "Mujhe ek car afford karni hai", "expected": "goal", "tags": ["hinglish", "goal"]}
+{"id": "r093", "text": "What if main kharcha 20% kam kar dun?", "expected": "simulate", "tags": ["hinglish", "simulate"]}
+{"id": "r094", "text": "Mera pura plan chahiye, full plan", "expected": "combined", "tags": ["hinglish", "combined"]}
+{"id": "r095", "text": "Fixed deposit ya mutual fund, kaunsa better hai?", "expected": "invest", "tags": ["hinglish", "invest"]}
+{"id": "r096", "text": "Mera kharcha bahut zyada ho raha hai", "expected": "budget", "tags": ["hinglish", "hinglish_no_keyword", "no_keyword", "budget"]}
+{"id": "r097", "text": "Paise kahan lagaun?", "expected": "invest", "tags": ["hinglish", "hinglish_no_keyword", "no_keyword", "invest"]}
+{"id": "r098", "text": "Mujhe bike kharidni hai 6 mahine mein", "expected": "goal", "tags": ["hinglish", "hinglish_no_keyword", "no_keyword", "goal"]}
+{"id": "r099", "text": "अगर मैं खर्च कम करूं तो क्या होगा?", "expected": "simulate", "tags": ["hinglish", "devanagari", "hinglish_no_keyword", "no_keyword", "simulate"]}
+{"id": "r100", "text": "मुझे निवेश करना है", "expected": "invest", "tags": ["hinglish", "devanagari", "hinglish_no_keyword", "no_keyword", "invest"]}
+{"id": "r101", "text": "मेरा बजट बनाओ", "expected": "budget", "tags": ["hinglish", "devanagari", "hinglish_no_keyword", "no_keyword", "budget"]}
+{"id": "r102", "text": "save for a vacation", "params": {"_plan_type": "budget"}, "expected": "budget", "expected_source": "request_params", "tags": ["override", "budget"]}
+{"id": "r103", "text": "help me manage my expenses", "params": {"_plan_type": "invest"}, "expected": "invest", "expected_source": "request_params", "tags": ["override", "invest"]}
+{"id": "r104", "text": "what if I change my portfolio", "params": {"_plan_type": "goal"}, "expected": "goal", "expected_source": "request_params", "tags": ["override", "goal"]}
+{"id": "r105", "text": "", "params": {"_plan_type": "combined"}, "expected": "combined", "expected_source": "request_params", "tags": ["override", "combined", "empty"]}
+{"id": "r106", "text": "anything at all", "params": {"_plan_type": "simulate"}, "expected": "simulate", "expected_source": "request_params", "tags": ["override", "simulate"]}
+{"id": "r107", "text": "help me with my budget", "params": {"_plan_type": "nonsense_value"}, "expected": "budget", "expected_source": "keyword_match", "tags": ["override", "invalid_override", "budget"]}
+{"id": "r108", "text": "help me with my budget", "params": {"_plan_type": "BUDGET"}, "expected": "budget", "expected_source": "keyword_match", "tags": ["override", "invalid_override", "budget"]}
+{"id": "r109", "text": "hello", "params": {"_plan_type": "unknown"}, "expected": "unknown", "expected_source": "request_params", "tags": ["override", "unknown"]}
+{"id": "r110", "text": "hello", "params": {"_plan_type": ""}, "expected": "unknown", "expected_source": "fallback", "tags": ["override", "invalid_override", "unknown"]}
+{"id": "r111", "text": "invest in a fixed deposit", "params": {"_plan_type": null}, "expected": "invest", "expected_source": "keyword_match", "tags": ["override", "invalid_override", "invest"]}
+{"id": "r112", "text": "WHAT IF I CUT MY BUDGET", "expected": "simulate", "tags": ["robustness", "simulate"]}
+{"id": "r113", "text": "   invest in sip   ", "expected": "invest", "tags": ["robustness", "invest"]}
+{"id": "r114", "text": "Budget!!!", "expected": "budget", "tags": ["robustness", "budget"]}
+{"id": "r115", "text": "I want to investt 5000 every month", "expected": "invest", "tags": ["robustness", "invest"]}
+{"id": "r116", "text": "invset in mutual funds", "expected": "invest", "tags": ["robustness", "invest"]}
+{"id": "r117", "text": "help with my bugdet", "expected": "budget", "tags": ["robustness", "typo", "budget"]}
+{"id": "r118", "text": "SAVE FOR A CAR", "expected": "goal", "tags": ["robustness", "goal"]}

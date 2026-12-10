@@ -59,6 +59,7 @@ class Plan(Base):
     graph_trace   = Column(JSON)   # ordered list of node names that ran
     audit_payload = Column(JSON)   # v2_load_metrics, degradation reasons, etc.
     confidence    = Column(JSON)   # {overall, data_coverage, assumption_risk}
+    trace_id      = Column(String(32), nullable=True)   # Langfuse trace that made the plan (feedback joins on it)
 
     # ── Timestamps ───────────────────────────────────────────────────────
     created_at = Column(DateTime(timezone=True), server_default=func.now())

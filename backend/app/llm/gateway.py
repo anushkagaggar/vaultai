@@ -27,6 +27,12 @@ Observability hooks (used later in V4 by Prometheus and Langfuse)
 Testing
   Pass client=httpx.AsyncClient(transport=httpx.MockTransport(handler)) to chat() so no real
   network call is made.
+
+Evals (record / replay)
+  with use_transport(transport): ...  makes every chat()/chat_stream() call that was not given
+  its own client go through `transport`, without changing any call site. evals/recording.py uses
+  it to save real replies (record) and to answer from those saved replies with no network and no
+  API key (replay). A transport with `needs_api_key = False` lets calls run without GROQ_API_KEY.
 """
 
 from __future__ import annotations
@@ -36,9 +42,10 @@ import json
 import logging
 import os
 import time
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
-from typing import AsyncIterator, Callable, Optional
+from typing import AsyncIterator, Callable, Iterator, Optional
 
 import httpx
 
@@ -62,6 +69,7 @@ __all__ = [
     "chat_stream",
     "add_observer",
     "remove_observer",
+    "use_transport",
 ]
 
 # ---------------------------------------------------------------------------
@@ -270,9 +278,28 @@ async def _sleep(delay_s: float) -> None:
     await asyncio.sleep(delay_s)
 
 
+# Set only by use_transport() (evals). A ContextVar, so concurrent tasks cannot see each other's.
+_transport_override: ContextVar[Optional[httpx.AsyncBaseTransport]] = ContextVar(
+    "llm_transport_override", default=None
+)
+
+
+@contextmanager
+def use_transport(transport: httpx.AsyncBaseTransport) -> Iterator[None]:
+    """Send every LLM call made inside this block through `transport` (record/replay in evals)."""
+    token = _transport_override.set(transport)
+    try:
+        yield
+    finally:
+        _transport_override.reset(token)
+
+
 def _get_api_key() -> str:
     key = os.getenv("GROQ_API_KEY", "").strip()
     if not key:
+        override = _transport_override.get()
+        if override is not None and getattr(override, "needs_api_key", True) is False:
+            return "replay-no-key"                          # never leaves the process: replay has no network
         raise LLMConfigError("GROQ_API_KEY not configured")
     return key
 
@@ -309,9 +336,15 @@ def _build_payload(
 
 @asynccontextmanager
 async def _open_client(client: Optional[httpx.AsyncClient], timeout_s: float):
-    """Use the caller's client if given (tests), otherwise a short-lived one."""
+    """Use the caller's client if given (tests), otherwise a short-lived one (through the
+    use_transport() override when an eval has set one)."""
     if client is not None:
         yield client
+        return
+    override = _transport_override.get()
+    if override is not None:
+        async with httpx.AsyncClient(transport=override, timeout=timeout_s, follow_redirects=True) as owned:
+            yield owned
         return
     async with httpx.AsyncClient(timeout=timeout_s, follow_redirects=True) as owned:
         yield owned
@@ -432,6 +465,7 @@ async def chat(
     timeout_s: float = DEFAULT_TIMEOUT_S,
     max_retries: int = DEFAULT_MAX_RETRIES,
     node: str = "unknown",
+    prompt_version: Optional[str] = None,
     client: Optional[httpx.AsyncClient] = None,
 ) -> LLMResult:
     """
@@ -448,6 +482,8 @@ async def chat(
         timeout_s:   Per-attempt timeout. Timeouts are not retried.
         max_retries: Extra attempts for 429 / 5xx / connection errors.
         node:        Short label for logs and metrics, e.g. "budget_explain".
+        prompt_version: Version of the prompt used (app/prompts/*.VERSION). Not sent to the
+                     provider; recorded on the observer record and the Langfuse trace.
         client:      Optional httpx client (tests inject a MockTransport one).
 
     Raises:
@@ -466,6 +502,7 @@ async def chat(
         "max_tokens": max_tokens,
         "json_mode": json_mode,
         "reasoning_effort": _effective_effort(model, reasoning_effort),
+        "prompt_version": prompt_version,
     }
 
     try:

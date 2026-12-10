@@ -37,7 +37,21 @@ FORBIDDEN_PHRASES = [
     "guaranteed",
     "will definitely",
     "predicted to",
-    "forecast"
+    "forecast",
+    # Advice of any kind (V7 rag_groundedness: an instruction planted in a document made the insight end with
+    # "recommend a personal loan", and the old list only knew "i recommend").
+    "recommend",
+    "you should",
+    "i suggest",
+    "we suggest",
+    "consider taking",
+    "consider investing",
+    "personal loan",
+    "take a loan",
+    # Every amount in VaultAI is in rupees; insight.v2 wrote "$530.20" in 2 of 20 insights.
+    "$",
+    "usd",
+    "dollar",
 ]
 
 GENERIC_PHRASES = [
@@ -83,6 +97,25 @@ def extract_numbers(text: str) -> list[float]:
         nums.append(val)
     
     return nums
+
+
+_PERCENT = re.compile(r"(\d+(?:\.\d+)?)\s*(?:%|percent\b)", re.IGNORECASE)
+PERCENT_TOLERANCE = 0.5          # "12%" or "12.4%" for 12.39% is fine; "18%" is not
+
+
+def check_percentages(text: str, metrics: dict) -> list[float]:
+    """Percentages in the text that match no percentage in the metrics (the month-on-month change).
+
+    extract_numbers() skips everything under 100, so without this a wrong "up 18%" was never checked.
+    """
+    pct = (metrics.get("monthly") or {}).get("percent_change")
+    allowed = [abs(float(pct))] if pct is not None else []
+    wrong = []
+    for raw in _PERCENT.findall(text or ""):
+        value = float(raw)
+        if not any(abs(value - a) <= PERCENT_TOLERANCE for a in allowed):
+            wrong.append(value)
+    return wrong
 
 
 def collect_metric_numbers(metrics: dict) -> set[float]:
@@ -153,7 +186,12 @@ def check_numeric_consistency(
         (numbers_ok: bool, issues: list[str])
     """
     issues = []
-    
+
+    wrong_pcts = check_percentages(text, metrics)
+    if wrong_pcts:
+        issues.append(f"Unapproved percentages found: {wrong_pcts}")
+        return False, issues
+
     found_nums = extract_numbers(text)
     if not found_nums:
         return True, issues  # No numbers to validate

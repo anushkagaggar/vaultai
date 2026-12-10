@@ -11,6 +11,7 @@ import { isExpenseMessage, mentionsAmount, parseExpenseFallback } from '../../li
 import { VoiceButton } from './VoiceButton';
 import { ExpenseConfirmCard } from './ExpenseConfirmCard';
 import { savePlanRef } from '../../app/plans/page';
+import FeedbackThumbs from './FeedbackThumbs';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types that mirror the backend PlanResponse exactly
@@ -240,6 +241,11 @@ function PlanCard({ plan }: { plan: PlanResponse }) {
         <p style={{ fontSize: 13, color: '#94A3B8', margin: '0 0 10px', lineHeight: 1.65 }}>
           {plan.explanation}
         </p>
+      )}
+      {plan.explanation && plan.plan_id && (
+        <div style={{ marginBottom: 10 }}>
+          <FeedbackThumbs targetType="plan" targetId={plan.plan_id} compact />
+        </div>
       )}
 
       {/* Graph trace (collapsed) */}
