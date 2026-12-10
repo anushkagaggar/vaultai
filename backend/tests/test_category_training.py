@@ -181,3 +181,47 @@ def test_each_encoder_gets_its_own_artifact_folder():
 
 def test_the_default_encoder_reuses_the_apps_embedder():
     assert category_embed_lr.encoder_embed(category_embed_lr.ENCODER) is category_embed_lr.default_embed
+
+
+# ---------------------------------------------------------------- hybrid threshold and suite
+def test_threshold_table_counts_rows_sent_and_estimates_the_hybrid():
+    from training.category import baseline_embed_lr as b
+    table = b.threshold_table([0.9, 0.9, 0.4, 0.4], [True, False, True, False], llm_accuracy=1.0, grid=(0.5,))
+    assert table == [{"threshold": 0.5, "llm_share": 0.5, "kept_accuracy": 0.5, "hybrid_estimate": 0.75}]
+
+
+def test_choose_threshold_takes_the_lowest_that_reaches_the_target():
+    from training.category import baseline_embed_lr as b
+    table = [{"threshold": 0.4, "hybrid_estimate": 0.90}, {"threshold": 0.6, "hybrid_estimate": 0.94},
+             {"threshold": 0.8, "hybrid_estimate": 0.96}]
+    assert b.choose_threshold(table, target=0.93)["threshold"] == 0.6
+    assert b.choose_threshold(table, target=0.99)["threshold"] == 0.8      # none passes: best estimate
+
+
+def test_hybrid_sends_only_unsure_rows_to_the_llm(tiny_model, monkeypatch):
+    import joblib
+    bundle = joblib.load(tiny_model)
+    bundle["threshold"] = 0.99                      # the tiny model is unsure of rows without a category name
+    joblib.dump(bundle, tiny_model)
+    model = category_embed_lr.load(tiny_model, embed=fake_embed)
+    monkeypatch.setattr(category_embed_lr, "load", lambda *a, **k: model)
+    monkeypatch.setenv("GROQ_API_KEY", "test")
+    monkeypatch.delenv("CATEGORY_HYBRID_THRESHOLD", raising=False)
+    asked = []
+
+    async def fake_classify(text):
+        asked.append(text)
+        return SimpleNamespace(category="Other", valid=True, raw="")
+    from app.ml import category_llm
+    monkeypatch.setattr(category_llm, "classify", fake_classify)
+
+    result = load_suite("category_hybrid")(SimpleNamespace(llm_mode="live"))
+    assert 0 < len(asked) <= result.n
+    assert result.metrics["llm_share"] == pytest.approx(len(asked) / result.n)
+    assert result.meta["threshold"] == 0.99 and result.meta["threshold_source"] == "model"
+    assert "category_hybrid" not in all_suite_names()
+
+
+def test_hybrid_refuses_to_record_over_the_llm_recordings():
+    with pytest.raises(RuntimeError, match="category_llm"):
+        load_suite("category_hybrid")(SimpleNamespace(llm_mode="record"))

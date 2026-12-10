@@ -11,6 +11,9 @@ What happens, step by step:
   2. For each C in C_GRID fit a logistic regression on TRAIN and score macro-F1 on VALIDATION. C is the inverse of the
      regularisation strength: small C = simpler model that may underfit, large C = fits train closely, may overfit.
      class_weight="balanced" makes a rare category count as much as a common one.
+  2b. With that train-only model, choose the HYBRID threshold on validation: the lowest confidence threshold (fewest
+     rows handed to the LLM) whose estimated hybrid accuracy reaches HYBRID_TARGET. Saved in the model as "threshold";
+     scored on test by: python -m evals.run --suite category_hybrid --replay
   3. Refit with the best C on train + validation, save to artifacts/embed_lr/model.joblib
      (another --encoder: artifacts/embed_lr__<encoder>/, so the two runs can be compared).
   4. Score that model ONCE on the test set (evals/datasets/category.jsonl): the scorecard (per-class precision, recall,
@@ -34,6 +37,32 @@ from training.category.common import SEED, TRAIN_CSV, VAL_CSV, read_rows
 
 VERSION = "embed_lr.v1"
 C_GRID = (0.1, 0.3, 1.0, 3.0, 10.0, 30.0, 100.0)
+
+# Hybrid (evals/suites/category_hybrid.py): rows whose top probability is under the threshold go to the LLM (rung 2).
+THRESHOLD_GRID = tuple(round(0.30 + 0.05 * i, 2) for i in range(14))      # 0.30 .. 0.95
+HYBRID_TARGET = 0.93        # estimated hybrid accuracy to reach: the 0.92 gate plus a point of margin
+LLM_ACCURACY = 0.962        # rung 2's measured accuracy (V8 results table), assumed for the rows sent to it
+
+
+def threshold_table(probabilities, correct, llm_accuracy: float = LLM_ACCURACY, grid=THRESHOLD_GRID) -> list[dict]:
+    """For each threshold: share of rows sent to the LLM, local accuracy on the rows kept, and the estimated hybrid
+    accuracy (kept rows scored by the local model, sent rows counted at llm_accuracy)."""
+    n = len(probabilities) or 1
+    table = []
+    for t in grid:
+        kept = [ok for p, ok in zip(probabilities, correct) if p >= t]
+        sent = n - len(kept)
+        table.append({"threshold": t, "llm_share": sent / n,
+                      "kept_accuracy": sum(kept) / len(kept) if kept else 0.0,
+                      "hybrid_estimate": (sum(kept) + llm_accuracy * sent) / n})
+    return table
+
+
+def choose_threshold(table: list[dict], target: float = HYBRID_TARGET) -> dict:
+    """The LOWEST threshold (fewest LLM calls) whose estimated hybrid accuracy reaches the target; if none does,
+    the one with the highest estimate."""
+    passing = [row for row in table if row["hybrid_estimate"] >= target]
+    return min(passing, key=lambda row: row["threshold"]) if passing else max(table, key=lambda row: row["hybrid_estimate"])
 
 
 def _fit(x, y, c: float):
@@ -76,14 +105,28 @@ def main(argv=None) -> int:
     print(f"embedded in {time.perf_counter() - started:.1f} s; each text is {x_train.shape[1]} numbers.\n")
 
     print("| C | train macro-F1 | validation macro-F1 |\n|---|---|---|")
-    scores = {}
+    scores, models = {}, {}
     for c in C_GRID:
-        model = _fit(x_train, y_train, c)
+        model = models[c] = _fit(x_train, y_train, c)
         train_f1 = f1_score(y_train, model.predict(x_train), average="macro")
         scores[c] = f1_score(y_val, model.predict(x_val), average="macro")
         print(f"| {c:g} | {train_f1:.3f} | {scores[c]:.3f} |")
     best_c = max(C_GRID, key=lambda c: (scores[c], -c))      # a tie goes to the simpler model
     print(f"\nBest C on validation: {best_c:g} ({scores[best_c]:.3f}). A train score far above validation = overfitting.")
+
+    # The hybrid threshold is chosen on validation with the TRAIN-ONLY model: the final model has seen the
+    # validation rows, so its confidence on them would be too high.
+    val_proba = models[best_c].predict_proba(x_val)
+    columns = [str(c) for c in models[best_c].classes_]
+    val_top = [(columns[int(row.argmax())], float(row.max())) for row in val_proba]
+    table = threshold_table([p for _, p in val_top], [label == y for (label, _), y in zip(val_top, y_val)])
+    chosen = choose_threshold(table)
+    print(f"\nHybrid threshold on validation (LLM assumed {LLM_ACCURACY:.1%} accurate, target {HYBRID_TARGET:.0%}):")
+    print("| threshold | sent to LLM | local accuracy on kept | estimated hybrid |\n|---|---|---|---|")
+    for row in table:
+        mark = " <-" if row is chosen else ""
+        print(f"| {row['threshold']:.2f} | {row['llm_share']:.0%} | {row['kept_accuracy']:.1%} | "
+              f"{row['hybrid_estimate']:.1%}{mark} |")
 
     final = _fit(np.vstack([x_train, x_val]), y_train + y_val, best_c)
     if sorted(str(c) for c in final.classes_) != sorted(CATEGORIES):
@@ -92,7 +135,9 @@ def main(argv=None) -> int:
     bundle = {"version": VERSION, "classifier": final, "labels": list(CATEGORIES),
               "encoder": args.encoder, "trained_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
               "params": {"C": best_c, "class_weight": "balanced", "seed": SEED},
-              "n_train": len(train) + len(val)}
+              "n_train": len(train) + len(val),
+              "threshold": chosen["threshold"],
+              "threshold_choice": {"target": HYBRID_TARGET, "llm_accuracy": LLM_ACCURACY, **chosen}}
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     joblib.dump(bundle, OUT_DIR / "model.joblib")
     (OUT_DIR / "labels.json").write_text(json.dumps({"version": 1, "labels": list(CATEGORIES)}, indent=2), encoding="utf-8")
@@ -107,7 +152,8 @@ def main(argv=None) -> int:
         timings.append(time.perf_counter() - t0)
     ms = 1000 * sorted(timings)[len(timings) // 2]
     result = score("category_embed_lr", test, [(label, {"probability": round(p, 3)}) for label, p in predictions],
-                   extra_metrics={}, meta={"method": VERSION, "encoder": args.encoder, "C": best_c, "n_train": bundle["n_train"],
+                   extra_metrics={}, meta={"method": VERSION, "encoder": args.encoder, "C": best_c, "threshold": chosen["threshold"],
+                                           "n_train": bundle["n_train"],
                                            "ms_per_call": round(ms, 1)})
     (OUT_DIR / "metrics.json").write_text(json.dumps({**result.metrics, **result.meta}, indent=2), encoding="utf-8")
 

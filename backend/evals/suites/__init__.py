@@ -19,10 +19,11 @@ SUITE_MODULES: dict[str, str] = {
     "category_keyword": "evals.suites.category_keyword",   # V8 rung 1
     "category_llm": "evals.suites.category_llm",           # V8 rung 2
     "category_embed_lr": "evals.suites.category_embed_lr", # V8 rung 3 (needs a trained, git-ignored model)
+    "category_hybrid": "evals.suites.category_hybrid",     # V8 rung 3 + LLM fallback under a confidence threshold
 }
 
 # Run only when named: left out of `--suite all` (and so out of CI) because they need files or packages CI lacks.
-BY_NAME_ONLY: set[str] = {"category_embed_lr"}
+BY_NAME_ONLY: set[str] = {"category_embed_lr", "category_hybrid"}
 
 
 @dataclass
