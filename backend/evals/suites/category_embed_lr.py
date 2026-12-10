@@ -29,8 +29,8 @@ def run(options=None) -> SuiteResult:
         timings.append(time.perf_counter() - started)
     low = sum(probability < LOW_CONFIDENCE for _, probability in predictions)
     bundle = classifier.bundle
-    meta = {"method": classifier.version, "deterministic": True, "trained_at": bundle.get("trained_at"),
-            "n_train": bundle.get("n_train"), "params": bundle.get("params"),
+    meta = {"method": classifier.version, "encoder": classifier.encoder, "deterministic": True,
+            "trained_at": bundle.get("trained_at"), "n_train": bundle.get("n_train"), "params": bundle.get("params"),
             "ms_per_call": round(1000 * sorted(timings)[len(timings) // 2], 1) if timings else None}
     return score(NAME, rows, [(label, {"probability": round(p, 3)}) for label, p in predictions],
                  extra_metrics={"low_confidence_rate": low / (len(rows) or 1)}, meta=meta)

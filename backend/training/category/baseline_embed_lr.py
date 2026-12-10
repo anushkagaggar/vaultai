@@ -4,17 +4,20 @@
     pip install -r requirements-train.txt                 # once: scikit-learn
     python -m training.category.prepare_data              # train.csv / val.csv must exist
     python -m training.category.baseline_embed_lr
+    python -m training.category.baseline_embed_lr --encoder paraphrase-multilingual-MiniLM-L12-v2   # rung 3b
 
 What happens, step by step:
   1. Embed every train, validation and test text with all-MiniLM-L6-v2 (frozen: its weights never change).
   2. For each C in C_GRID fit a logistic regression on TRAIN and score macro-F1 on VALIDATION. C is the inverse of the
      regularisation strength: small C = simpler model that may underfit, large C = fits train closely, may overfit.
      class_weight="balanced" makes a rare category count as much as a common one.
-  3. Refit with the best C on train + validation, save to artifacts/embed_lr/model.joblib.
+  3. Refit with the best C on train + validation, save to artifacts/embed_lr/model.joblib
+     (another --encoder: artifacts/embed_lr__<encoder>/, so the two runs can be compared).
   4. Score that model ONCE on the test set (evals/datasets/category.jsonl): the scorecard (per-class precision, recall,
      F1 and the confusion matrix, same as the other rungs) and the time per single prediction.
 The test set is never used to choose anything; looking at it to pick C would make the reported number optimistic.
 Same numbers later, without retraining: python -m evals.run --suite category_embed_lr
+(for another encoder, point CATEGORY_EMBED_LR_PATH at its model.joblib first).
 """
 from __future__ import annotations
 
@@ -27,11 +30,10 @@ from datetime import datetime, timezone
 from app.core.categories import CATEGORIES
 from app.ml import category_embed_lr
 
-from training.category.common import ARTIFACTS_DIR, SEED, TRAIN_CSV, VAL_CSV, read_rows
+from training.category.common import SEED, TRAIN_CSV, VAL_CSV, read_rows
 
 VERSION = "embed_lr.v1"
 C_GRID = (0.1, 0.3, 1.0, 3.0, 10.0, 30.0, 100.0)
-OUT_DIR = ARTIFACTS_DIR / "embed_lr"
 
 
 def _fit(x, y, c: float):
@@ -41,7 +43,11 @@ def _fit(x, y, c: float):
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python -m training.category.baseline_embed_lr")
-    parser.parse_args(argv)
+    parser.add_argument("--encoder", default=category_embed_lr.ENCODER,
+                        help=f"sentence-transformers model (default {category_embed_lr.ENCODER}; "
+                             f"multilingual: {category_embed_lr.MULTILINGUAL})")
+    args = parser.parse_args(argv)
+    OUT_DIR = category_embed_lr.artifact_dir(args.encoder)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="backslashreplace")
     try:
@@ -62,7 +68,8 @@ def main(argv=None) -> int:
     train, val, test = read_rows(TRAIN_CSV), read_rows(VAL_CSV), load_rows()
     print(f"train {len(train)}, validation {len(val)}, test {len(test)} rows. Embedding (first run downloads the model)...")
     started = time.perf_counter()
-    embed = category_embed_lr.default_embed
+    print(f"encoder: {args.encoder}")
+    embed = category_embed_lr.encoder_embed(args.encoder)
     x_train, x_val = np.array(embed([r["text"] for r in train])), np.array(embed([r["text"] for r in val]))
     x_test = np.array(embed([r["text"] for r in test]))
     y_train, y_val = [r["label"] for r in train], [r["label"] for r in val]
@@ -83,7 +90,7 @@ def main(argv=None) -> int:
         print(f"training data is missing a category: has {list(final.classes_)}", file=sys.stderr)
         return 1
     bundle = {"version": VERSION, "classifier": final, "labels": list(CATEGORIES),
-              "encoder": category_embed_lr.ENCODER, "trained_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+              "encoder": args.encoder, "trained_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
               "params": {"C": best_c, "class_weight": "balanced", "seed": SEED},
               "n_train": len(train) + len(val)}
     OUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -100,7 +107,7 @@ def main(argv=None) -> int:
         timings.append(time.perf_counter() - t0)
     ms = 1000 * sorted(timings)[len(timings) // 2]
     result = score("category_embed_lr", test, [(label, {"probability": round(p, 3)}) for label, p in predictions],
-                   extra_metrics={}, meta={"method": VERSION, "C": best_c, "n_train": bundle["n_train"],
+                   extra_metrics={}, meta={"method": VERSION, "encoder": args.encoder, "C": best_c, "n_train": bundle["n_train"],
                                            "ms_per_call": round(ms, 1)})
     (OUT_DIR / "metrics.json").write_text(json.dumps({**result.metrics, **result.meta}, indent=2), encoding="utf-8")
 

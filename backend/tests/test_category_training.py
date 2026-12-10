@@ -170,3 +170,14 @@ def test_rung3_suite_scores_with_the_shared_metrics(tiny_model, monkeypatch):
     assert result.n == len(category_common.load_rows())
     assert {"accuracy", "macro_f1", "min_class_f1", "low_confidence_rate"} <= set(result.metrics)
     assert result.meta["method"] == "embed_lr.test"
+
+
+def test_each_encoder_gets_its_own_artifact_folder():
+    default = category_embed_lr.artifact_dir(category_embed_lr.ENCODER)
+    other = category_embed_lr.artifact_dir("sentence-transformers/" + category_embed_lr.MULTILINGUAL)
+    assert default == category_embed_lr.DEFAULT_PATH.parent
+    assert other.parent == default.parent and other.name.startswith("embed_lr__") and "/" not in other.name
+
+
+def test_the_default_encoder_reuses_the_apps_embedder():
+    assert category_embed_lr.encoder_embed(category_embed_lr.ENCODER) is category_embed_lr.default_embed
