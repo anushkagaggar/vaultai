@@ -17,6 +17,7 @@ pinned: false
 ## 📋 Table of Contents
 
 - [Overview](#overview)
+- [What's New in V9 — MCP Gateway](#whats-new-in-v9--mcp-gateway)
 - [What's New in V8 — Expense Category Classifier](#whats-new-in-v8--expense-category-classifier)
 - [What's New in V7 — LLM Evals](#whats-new-in-v7--llm-evals)
 - [What's New in V6 — Voice Chat](#whats-new-in-v6--voice-chat)
@@ -40,7 +41,7 @@ pinned: false
 
 ## 🎯 Overview
 
-VaultAI started as a secure expense ledger (V1), became a validated insight engine (V2), then a prescriptive strategy platform (V3) where a LangGraph agent turns your spending into budget, investment and goal plans. V4 made the backend measurable and resilient. V5 removes the typing: you scan a bill and VaultAI turns it into expenses you review first. V6 lets you speak an expense. V7 measures every AI feature, so a worse prompt or model is caught before it ships. V8 suggests a category for every expense and learns from your corrections, with a fine-tuned local model that keeps working when the AI service is down.
+VaultAI started as a secure expense ledger (V1), became a validated insight engine (V2), then a prescriptive strategy platform (V3) where a LangGraph agent turns your spending into budget, investment and goal plans. V4 made the backend measurable and resilient. V5 removes the typing: you scan a bill and VaultAI turns it into expenses you review first. V6 lets you speak an expense. V7 measures every AI feature, so a worse prompt or model is caught before it ships. V8 suggests a category for every expense and learns from your corrections, with a fine-tuned local model that keeps working when the AI service is down. V9 opens VaultAI to AI apps such as Claude Desktop through the Model Context Protocol (MCP): with a personal token, an assistant can answer questions from your own data, and (only if you allow it) add or fix expenses.
 
 ### Version History
 
@@ -54,6 +55,60 @@ VaultAI started as a secure expense ledger (V1), became a validated insight engi
 | V6 — Voice Chat | [`v6.0.0`](https://github.com/anushkagaggar/vaultai/releases/tag/v6.0.0) | Speak or type an expense → editable confirm card (Whisper + AI parsing) |
 | V7 — LLM Evals | [`v7.0.0`](https://github.com/anushkagaggar/vaultai/releases/tag/v7.0.0) | Labelled eval suites, LLM judge, CI score gates, MLflow tracking, feedback thumbs |
 | V8 — Category Classifier | [`v8.0.0`](https://github.com/anushkagaggar/vaultai/releases/tag/v8.0.0) | Category suggestions everywhere: LLM, fine-tuned multilingual MiniLM fallback, corrections → training data |
+| V9 — MCP Gateway | [`v9.0.0`](https://github.com/anushkagaggar/vaultai/releases/tag/v9.0.0) | VaultAI as an MCP server: personal tokens, read tools for AI apps, opt-in write tools, audit log |
+
+---
+
+## 🔌 What's New in V9 — MCP Gateway
+
+VaultAI is now an **MCP server**. An AI app that speaks the Model Context Protocol (Claude Desktop, the MCP Inspector, other MCP clients) can use your VaultAI data with a **personal access token** you create in the app: "What did I spend on food last month?" is answered from your real expenses, with VaultAI's own numbers.
+
+### Characteristics
+
+- **Personal access tokens.** **Settings → Tokens** (Sidebar: Tokens) creates a token such as `vat_…`, shown **once**. Only its SHA-256 is stored, with an 8-character prefix to recognise it. Each token has a name, an expiry (1 to 90 days, default 30) and a scope: **read only** (default) or **read + write**. Revoking a token stops it at its next request. Tokens can only be managed with the normal login, so a leaked token cannot create more tokens or un-revoke itself. At most 10 active tokens per user.
+- **The user is the token.** No tool has a user argument. The gateway checks the token on **every** call (hash lookup, not revoked, not expired, user active) and runs the tool for that token's user. Another user's data cannot be asked for, and another user's expense id is simply "not found".
+- **Nine read tools, no new query code.** The MCP tools are the read-only data tools of `app/tools/` (`spend_total`, `spend_by_category`, `compare_periods`, `largest_expenses`, `find_expenses`, `monthly_trend`, `average_spend`, `latest_plan`, `bill_status`): fixed SQL filtered by user id first, run in a read-only transaction with a 3 s statement timeout, arguments checked in code. Each MCP tool is a typed wrapper, so clients see enums for categories, plan types and periods. Plus the resource `vaultai://categories` and the prompt `monthly_review`.
+- **Writes are opt-in, twice.** `add_expense` and `update_expense` exist only when the server runs with `MCP_ENABLE_WRITES=true` (off by default, also re-checked on every call) **and** the token has the write scope. `delete_expense` also needs `MCP_ENABLE_DELETE=true` and is marked destructive. Writes go through `services/expense_service.py`, the same code the web app's expense routes now use; new expenses are tagged `extra_data.source = "mcp"`, dates in the future are refused, and `update_expense` changes only the fields given.
+- **Safe output.** User-written text (descriptions, merchants, plan text) reaches the AI app as data: control characters and Unicode direction overrides are stripped, the server's instructions tell the client to treat it as data, and an answer over 16,000 characters is refused with "ask for a shorter period" rather than cut in half.
+- **Limits.** 60 calls a minute per token, of which at most 10 writes (Redis when configured, else memory).
+- **Every call recorded.** One `mcp_audit` row per tool call (token, user, tool, a SHA-256 of the arguments, status `ok` / `error` / `denied` / `rate_limited`, duration), the metric `vaultai_mcp_calls_total{tool,status}`, and, when Langfuse keys are set, one trace `mcp <tool>` tagged `mcp` and `mcp-read` / `mcp-write`. Neither the audit row nor the trace contains the arguments or the answer, only hashes and sizes.
+- **Two transports.**
+  - **Streamable HTTP** at **`/mcp/`** (with the trailing slash) on the API, stateless with JSON replies, behind a bearer-token check that answers `401` before the MCP code runs.
+  - **stdio** for local apps: `python -m app.mcp.stdio` with the token in `VAULTAI_TOKEN`. This is what Claude Desktop uses (see [Connect Claude Desktop](#7b-connect-claude-desktop-mcp-v9)).
+
+### Pipeline
+
+```
+Claude Desktop ──stdio (VAULTAI_TOKEN)──┐
+MCP Inspector / client ──HTTP /mcp/ (Authorization: Bearer vat_…)──▶ McpAuthMiddleware (401 if bad)
+                                         ▼
+                               FastMCP server (app/mcp/server.py)
+                                         ▼
+gateway.call: token → user · scope (read / write + MCP_ENABLE_WRITES) · 60/min, 10 writes/min
+      ├─ read  → app/tools run_tool (read-only transaction, user id first)
+      └─ write → services/expense_service (same code as the web app)
+                                         ▼
+      strip control characters · cap 16,000 chars ──▶ answer to the AI app
+      mcp_audit row · vaultai_mcp_calls_total · Langfuse "mcp <tool>" (hashes only)
+```
+
+### Tech stack (V9)
+
+| Layer | Technology | Used for |
+|---|---|---|
+| Protocol | Official `mcp` Python SDK 1.27 (`FastMCP`) | Server, tools, resource, prompt, stdio and streamable HTTP transports |
+| Auth | `api_tokens` table, SHA-256 hashes, `secrets.token_urlsafe` | Personal access tokens with scopes and expiry |
+| Audit | `mcp_audit` table | One row per tool call |
+| Frontend | Next.js page `app/settings/tokens` | Create (copy once), list, revoke |
+| Observability | Prometheus counter, Langfuse `propagate_attributes` tags | Calls per tool and status; one trace per call |
+| Testing | SDK in-memory client, `httpx.ASGITransport` | Protocol, isolation, scopes, HTTP 401s, writes |
+
+### Limits and known limitations
+
+- **Claude Desktop connects to your local copy over stdio**, which uses the database in `backend/.env`. Its "custom connector" screen for remote servers expects OAuth, which VaultAI does not implement, so the HTTP endpoint on the Space is for clients that can send a bearer header (the MCP Inspector, scripts, other MCP clients).
+- Plan creation is not an MCP tool: each plan is a slow multi-step LLM run, and the existing chat is the better place for it.
+- An AI app can call several tools for one question; each call is audited separately.
+- Tokens are bearer secrets: anyone with a token has its scope until it expires or is revoked.
 
 ---
 
@@ -633,7 +688,8 @@ vaultai/
 │   │       ├── e3b7a1c94d20_add_expense_amount_check.py            # CHECK (amount > 0)
 │   │       ├── a4c91d7e5b32_add_bill_uploads_and_category_feedback.py   # V5
 │   │       ├── c7e2f4a91b08_drop_bill_ocr_columns.py                    # V5: Tesseract removed
-│   │       └── d4f8a2c61e57_add_feedback_and_trace_ids.py              # V7: feedback table, trace ids
+│   │       ├── d4f8a2c61e57_add_feedback_and_trace_ids.py              # V7: feedback table, trace ids
+│   │       └── e9c1d5a7f3b2_add_api_tokens_and_mcp_audit.py            # V9: api_tokens, mcp_audit
 │   │
 │   ├── app/
 │   │   ├── main.py                     # app factory, CORS, middleware order, routers, startup/shutdown
@@ -643,7 +699,8 @@ vaultai/
 │   │   ├── models/                     # SQLAlchemy models (all imported in __init__ for Alembic)
 │   │   │   ├── user.py  expense.py  plan.py  insight.py  execution.py  rag_document.py  base.py
 │   │   │   ├── bill.py                 # V5: BillUpload, CategoryFeedback
-│   │   │   └── feedback.py             # V7: thumbs up/down per user and answer
+│   │   │   ├── feedback.py             # V7: thumbs up/down per user and answer
+│   │   │   └── api_token.py            # V9: ApiToken (hash, scopes, expiry), McpAudit
 │   │   ├── schemas/
 │   │   │   ├── user.py  expense.py  execution.py
 │   │   │   └── bill.py                 # V5: lenient ExtractedBill, strict BillDraft, API shapes
@@ -652,12 +709,15 @@ vaultai/
 │   │   │   ├── plans.py                # V3: /plans/*
 │   │   │   ├── bills.py                # V5: /bills/*
 │   │   │   ├── voice.py                # V6: /voice/transcribe
-│   │   │   └── feedback.py             # V7: /feedback/{plan|insight}/{id}
+│   │   │   ├── feedback.py             # V7: /feedback/{plan|insight}/{id}
+│   │   │   └── tokens.py               # V9: /tokens (create once, list, revoke)
 │   │   ├── services/
 │   │   │   ├── bill_reader.py          # V5: file → text (pdf) or page images (photo/scan)
 │   │   │   ├── bill_extractor.py       # V5: prompts, vision/text call, lenient parse, sanity checks
 │   │   │   ├── stt.py                  # V6: audio sniffing, Groq Whisper call, language retry
 │   │   │   ├── expense_parser.py       # V6: sentence -> expense drafts, dates resolved in code
+│   │   │   ├── expense_service.py      # V9: create/update/delete one user's expenses (routes and MCP)
+│   │   │   ├── api_tokens.py           # V9: token create, verify (per call), revoke
 │   │   │   ├── insight_service.py  jwt.py  security.py
 │   │   │
 │   │   ├── agents/                     # V3 LangGraph agent
@@ -681,14 +741,17 @@ vaultai/
 │   │   ├── prompts/                    # V7: versioned prompts (expense_parse, bill_extract, explanation, insight, category)
 │   │   ├── ml/                         # V8: category_model.py (LLM -> fine-tuned -> keyword), category_llm.py,
 │   │   │                               #   category_finetuned.py, category_embed_lr.py, category_rules.py
-│   │   ├── tools/                      # read-only data tools for a future "ask your data" chat (not wired yet)
+│   │   ├── tools/                      # read-only data tools (user id first, read-only transaction); V9 MCP read tools
+│   │   ├── mcp/                        # V9: server.py (FastMCP tools/resource/prompt), gateway.py (auth, scope,
+│   │   │                               #   limits, audit, trace), safety.py, deps.py, stdio.py
 │   │   ├── llm/
 │   │   │   ├── gateway.py              # V4: the one place that calls Groq (text and vision)
 │   │   │   ├── json_utils.py           # V6: lenient JSON reading shared by bills and expense parsing
 │   │   │   └── client.py               # thin wrappers used by the insight pipeline
 │   │   ├── middleware/
 │   │   │   ├── auth.py  errors.py  logging.py
-│   │   │   └── ratelimit.py            # V4: per-IP/route limiter (Redis, memory fallback)
+│   │   │   ├── ratelimit.py            # V4: per-IP/route limiter (Redis, memory fallback); V9 per-token counts
+│   │   │   └── mcp_auth.py             # V9: bearer-token check in front of /mcp/
 │   │   ├── core/
 │   │   │   ├── redis.py  cache.py      # V4: optional Redis, JSON cache
 │   │   │   ├── categories.py           # the single list of expense categories
@@ -904,6 +967,30 @@ Open http://localhost:3000. Restart `npm run dev` whenever `.env.local` changes.
    - Typing works the same way. An editable card appears; check amount, category and date, then press **Save**. Nothing is saved before that.
    - The browser asks for microphone permission the first time. It works on `http://localhost` and on HTTPS sites (the Vercel app), not on plain HTTP addresses.
 
+### 7b. Connect Claude Desktop (MCP, V9)
+
+1. In the app open **Tokens** (Sidebar), create a **read-only** token named `Claude Desktop`, and copy it (it is shown once).
+2. In Claude Desktop open **Settings → Developer → Edit Config** (this opens the `claude_desktop_config.json` the app really reads) and add:
+   ```json
+   {
+     "mcpServers": {
+       "vaultai": {
+         "command": "D:\\path\\to\\vaultai\\venv\\Scripts\\python.exe",
+         "args": ["-m", "app.mcp.stdio"],
+         "env": {
+           "PYTHONPATH": "D:\\path\\to\\vaultai\\backend",
+           "VAULTAI_TOKEN": "vat_..."
+         }
+       }
+     }
+   }
+   ```
+   Use your own paths, with double backslashes. The API does not need to be running: Claude Desktop starts this process itself, and it reads `DATABASE_URL` from `backend/.env`.
+3. Quit Claude Desktop completely (tray icon → Quit, or Task Manager → Apps → Claude → End task) and start it again. **vaultai** appears under Connectors, and **Monthly review** in the prompt list.
+4. Ask "What did I spend on food last month?" and compare with the Dashboard. The token's **last used** time updates, and each call is a row in `mcp_audit`.
+
+Other clients: point them at `http://localhost:8000/mcp/` (Streamable HTTP) with the header `Authorization: Bearer vat_...`. Writes stay off unless the API runs with `MCP_ENABLE_WRITES=true` and the token has the write scope; try them on a test account.
+
 ### 8. Local monitoring stack (optional, terminal C)
 
 ```powershell
@@ -1014,6 +1101,13 @@ npm run lint
 | "Voice input is busy right now" | Groq's free-tier limit for speech. Wait a minute. Typing still works. |
 | A spoken expense went to the plan assistant | The sentence had no word like spent, add, paid, kharch or जोड़ो. Rephrase, or add the word "spent". |
 | `datetime.UTC` import error in a script | You used a Python older than 3.11. Run the venv's Python. |
+| `/mcp/` answers 401 in the browser | Expected: a browser cannot send the `Authorization` header. Use the MCP Inspector, a script, or Claude Desktop with a token. |
+| `/mcp` (no trailing slash) redirects | Use `/mcp/`. |
+| First request after a quiet spell fails with `connection is closed` | Fixed in V9: Neon closes connections when its compute suspends, and the engines now use `pool_pre_ping` and `pool_recycle`. Update to V9 if you still see it. |
+| An MCP tool says "Not authenticated" | The token is missing, revoked or expired. For Claude Desktop check `VAULTAI_TOKEN` in its config; create a new token on the Tokens page. |
+| Write tools are missing from the tool list | `MCP_ENABLE_WRITES` is not `true` on that server (correct for production). A read-only token gets "does not have the 'write' scope". |
+| Claude Desktop does not show vaultai | Edit the config through Settings → Developer → Edit Config (the Microsoft Store version reads a file under `%LOCALAPPDATA%\Packages\Claude_*`), check the JSON is valid, then quit fully and restart. Logs: `%APPDATA%\Claude\logs\mcp-server-vaultai.log`. |
+| Stopping Claude Desktop from PowerShell broke a terminal | `Stop-Process -Name claude` also kills Claude Code (also `claude.exe`). Close only Desktop (filter on a path containing `AnthropicClaude` or `WindowsApps`, or Task Manager → Apps). Close the broken terminal window. |
 | HF Space build fails with binary files | The Space only receives a snapshot of `Dockerfile`, `README.md` and `backend/`; do not commit uploads or databases (`backend/uploads/`, `backend/test.db` are ignored). |
 
 ---
@@ -1085,6 +1179,24 @@ Returns `{"created": 1, "expense_ids": [57]}`. `predicted_category` lets the ser
 ]}
 ```
 `category_source` is `parser` when the parse model chose the category, otherwise the V8 model that filled it in.
+
+### Tokens and MCP (V9)
+
+| Endpoint | Description |
+|---|---|
+| `POST /tokens` | Login (JWT) only. Body `{"name": "...", "write": false, "expires_in_days": 30}` (name 1 to 60 characters, 1 to 90 days). `201` with the token's details and `"token": "vat_..."`, the only time it is returned. `409` at 10 active tokens |
+| `GET /tokens` | The user's tokens: `id`, `name`, `prefix`, `scopes`, `created_at`, `last_used_at`, `expires_at`, `revoked_at`, `status` (`active`, `expired`, `revoked`). Never the token itself |
+| `DELETE /tokens/{id}` | Revoke. `204`; `404` for an unknown, already revoked or another user's token |
+| `POST /mcp/` | MCP Streamable HTTP endpoint (stateless, JSON replies). Needs `Authorization: Bearer vat_...` and `Accept: application/json, text/event-stream`; `401` with `WWW-Authenticate: Bearer` otherwise. A login JWT is not accepted here |
+
+MCP tools: `spend_total`, `spend_by_category`, `compare_periods`, `largest_expenses`, `find_expenses`, `monthly_trend`, `average_spend`, `latest_plan`, `bill_status`; with `MCP_ENABLE_WRITES=true` and a write token also `add_expense`, `update_expense`; with `MCP_ENABLE_DELETE=true` also `delete_expense`. Resource `vaultai://categories`, prompt `monthly_review`.
+
+```powershell
+$h = @{ Authorization = "Bearer vat_..."; Accept = "application/json, text/event-stream" }
+Invoke-RestMethod -Method Post -Uri http://localhost:8000/mcp/ -Headers $h -ContentType "application/json" `
+  -Body '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"spend_total","arguments":{"period":"this_month"}}}'
+```
+A tool's answer is JSON text in `result.content[0].text`; a refused call has `result.isError: true` and a short reason.
 
 ### Category suggestions (V8)
 
@@ -1193,6 +1305,14 @@ Fetch a stored plan, or only its execution trace.
 
 ## ✨ Features
 
+### MCP Gateway (V9)
+- ✅ Personal access tokens: created in the app, shown once, hashed, read-only by default, expiring, revocable at once
+- ✅ Nine read-only tools for AI apps over stdio (Claude Desktop) and Streamable HTTP (`/mcp/`), plus a categories resource and a monthly-review prompt
+- ✅ The token decides the user; no tool can name another user
+- ✅ Opt-in write tools (add, update; delete behind its own switch) through the same service as the web app
+- ✅ Per-token rate limits, control-character stripping and an output size cap
+- ✅ Every call in the `mcp_audit` table, the `vaultai_mcp_calls_total` metric and a hash-only Langfuse trace
+
 ### Category Classifier (V8)
 - ✅ A suggested category on the dashboard form while you type, on the chat confirm card and on every bill line
 - ✅ Always answers: few-shot LLM first, fine-tuned multilingual MiniLM when the LLM fails, keyword map last
@@ -1265,13 +1385,15 @@ Fetch a stored plan, or only its execution trace.
 
 > The production Space is a single free container, so it cannot run Prometheus or Redis next to the API. In production, observability is Langfuse plus the Space logs. Prometheus and Grafana are for local development.
 
-**Metrics exposed:** `vaultai_http_requests_total{method,route,status}`, `vaultai_http_request_duration_seconds`, `vaultai_http_requests_in_progress`, `vaultai_llm_requests_total{node,model,status}`, `vaultai_llm_latency_seconds`, `vaultai_llm_tokens_total{node,model,kind}`, `vaultai_llm_retries_total`, `vaultai_llm_finish_total{node,model,reason}`, `vaultai_cache_total{cache,result}`, `vaultai_ratelimit_blocked_total{limiter}`, `vaultai_redis_errors_total{component}`, `vaultai_redis_degraded`, `vaultai_bills_total{outcome,source}`, `vaultai_bill_processing_seconds{source}`, `vaultai_stt_total{outcome}`, `vaultai_stt_seconds`, `vaultai_stt_audio_seconds_total`, `vaultai_category_suggestions_total{model,role}`, `vaultai_category_seconds{model}`, `vaultai_category_shadow_total{shadow,agree}`.
+**Metrics exposed:** `vaultai_http_requests_total{method,route,status}`, `vaultai_http_request_duration_seconds`, `vaultai_http_requests_in_progress`, `vaultai_llm_requests_total{node,model,status}`, `vaultai_llm_latency_seconds`, `vaultai_llm_tokens_total{node,model,kind}`, `vaultai_llm_retries_total`, `vaultai_llm_finish_total{node,model,reason}`, `vaultai_cache_total{cache,result}`, `vaultai_ratelimit_blocked_total{limiter}`, `vaultai_redis_errors_total{component}`, `vaultai_redis_degraded`, `vaultai_bills_total{outcome,source}`, `vaultai_bill_processing_seconds{source}`, `vaultai_stt_total{outcome}`, `vaultai_stt_seconds`, `vaultai_stt_audio_seconds_total`, `vaultai_category_suggestions_total{model,role}`, `vaultai_category_seconds{model}`, `vaultai_category_shadow_total{shadow,agree}`, `vaultai_mcp_calls_total{tool,status}`.
 
 **Tracing privacy:** only `/plans`, `/insights`, `/executions`, `/rag`, `/bills` (not polled `GET /bills/*`) and `/expenses/parse` are traced. Recordings are never sent to Langfuse (the voice route makes no LLM call). Prompts and answers are redacted first (emails, phone numbers, card numbers checked with Luhn, account numbers, PAN, IFSC, API keys, tokens). Pictures are replaced by `[image not recorded]`. Graph state and user ids are never sent; users appear only as a keyed hash. `LANGFUSE_CAPTURE_CONTENT=false` sends timings and sizes only.
 
 **User feedback (V7):** a vote becomes the Langfuse score `user_feedback` (1 helpful, 0 not) on the trace that produced the answer; a changed vote overwrites the same score. The comment is redacted and is not sent when `LANGFUSE_CAPTURE_CONTENT=false`. The `/feedback` requests themselves are not traced.
 
 **Eval runs (V7):** MLflow (local Docker, `--mlflow`), one experiment per suite (`vaultai-evals/<suite>`).
+
+**MCP (V9):** each tool call is one Langfuse trace `mcp <tool>`, tagged `mcp` and `mcp-read` / `mcp-write`, with metadata `source=mcp`, the user hash and a hash of the arguments; the answer is recorded only as its size. The same call is a row in the `mcp_audit` table (query it in Neon) and an increment of `vaultai_mcp_calls_total{tool,status}`. `/mcp/` requests are not traced as HTTP requests, so there is exactly one trace per tool call.
 
 **Category suggestions (V8):** `POST /expenses/suggest-category` is deliberately not traced (the form calls it as the user types, which would bury the useful traces); the LLM call inside it is still counted in the LLM metrics as node `category_llm`. Which model answered, how often the fallback was needed, and shadow agreement are Prometheus metrics, so watch them locally. On the Space, a failed model load is logged as `category model finetuned could not load: ...`.
 
@@ -1322,6 +1444,10 @@ CATEGORY_MODEL_REPO=<hf-user>/vaultai-category   # PRIVATE model repo (training/
 CATEGORY_MODEL_REVISION=<commit id>       # pin the model; publish_model.py prints it
 HF_TOKEN=hf_...                           # SECRET, READ-only token for that repo (not the Space-sync write token)
 
+# MCP gateway (V9). Leave both UNSET in production: MCP clients can then only read.
+MCP_ENABLE_WRITES=                       # true = add_expense / update_expense for tokens with the write scope
+MCP_ENABLE_DELETE=                       # true (with writes on) = delete_expense as well
+
 # Tracing (V4, optional): keys are SECRETS. Without them tracing is off.
 LANGFUSE_PUBLIC_KEY=pk-lf-...
 LANGFUSE_SECRET_KEY=sk-lf-...
@@ -1355,6 +1481,7 @@ NEXT_PUBLIC_API_URL=http://localhost:8000
 - CORS: `allow_origins=["http://localhost:3000", "https://*.vercel.app"]`
 - The frontend strips trailing slashes (`apiFetch`) to avoid an nginx 301 → CORS preflight failure
 - The Space disk is ephemeral and there is one worker: that is why the in-memory fallbacks exist and why nothing is stored on disk
+- V9: the MCP endpoint is `https://<space>.hf.space/mcp/` (with the trailing slash; `/mcp` redirects). It is stateless, so the single worker keeps no MCP sessions, and the SDK's localhost-only host check is switched off because every request needs a bearer token. `main.py` uses a lifespan function, because the MCP session manager must run for the whole life of the app
 - V8: the fine-tuned category model is not in the image. It is downloaded from the private repo `CATEGORY_MODEL_REPO` at `CATEGORY_MODEL_REVISION` with a read-only `HF_TOKEN` on its first use after each restart (~470 MB, about 30 s), and only when the LLM fails. Without these settings the fallback is the keyword map
 
 ---
@@ -1382,6 +1509,33 @@ Server-side intent classification, `GET /plans/{id}` and trace, Strategy Lab wit
 ---
 
 ## 🚧 Challenges & Solutions
+
+### V9 Challenges (MCP Gateway)
+
+#### **A. Whose call is this?**
+- **Problem:** The usual pattern stores the logged-in user in a context variable set by middleware. With the MCP SDK's session manager, tool calls run in a task started when the session began, not in the request's own context, so a context variable from a later request would not be seen, and a stale one could be.
+- **Solution:** The HTTP server is stateless, the bearer check leaves the user on the request itself, and each tool reads it from the request that carries the call. Over stdio the token in `VAULTAI_TOKEN` is checked again on every call, which is also what makes revoking immediate.
+
+#### **B. Reuse instead of new queries**
+- **Problem:** The plan listed new tools (`list_expenses`, `get_expense_stats`, …) that would have meant a second set of SQL next to the "ask your data" tools.
+- **Solution:** The MCP read tools are thin wrappers around `app/tools`, which were already read-only, user-filtered and tested. Writes got the same treatment: the expense routes and the MCP tools now share `services/expense_service.py`.
+
+#### **C. A 500 only Neon could cause**
+- **Problem:** The first real MCP call failed with `connection is closed`. The previous request had been 11 minutes earlier; Neon had suspended its compute and closed every connection, and the pool handed out a dead one. In-memory SQLite tests cannot show this.
+- **Solution:** `pool_pre_ping=True` and `pool_recycle=300` on both engines. It affected every route, not only MCP; MCP was simply the first request after a pause.
+
+#### **D. Testing the HTTP transport**
+- **Problem:** The SDK's session manager must be entered and left in the same task, but pytest-asyncio tears fixtures down in a different task, so an HTTP fixture failed at teardown.
+- **Solution:** A small context manager used inside each HTTP test instead of a fixture. Protocol tests use the SDK's in-memory client, which needs no transport at all.
+
+#### **E. Clients are still catching up**
+- **Problem:** The MCP Inspector v2 had no field for a bearer header, and Claude Desktop's remote connectors expect OAuth.
+- **Solution:** The HTTP endpoint was verified with plain PowerShell JSON-RPC requests, and Claude Desktop uses the stdio entry point with the token in its config. OAuth for remote clients is left for later.
+
+#### **F. Smaller problems**
+- **`Stop-Process -Name claude`:** also matches Claude Code's `claude.exe`; killing it left a terminal printing mouse escape codes. Stop Claude Desktop by path or from Task Manager.
+- **Expired logins in development:** a 401 on the dashboard's category request was not caught, and Next.js showed it as a runtime error over the login page. It is caught now.
+- **Writes switched off by default, twice:** a write tool needs both the server flag and a write token, and the flag is checked on every call, so turning it off takes effect without a restart.
 
 ### V8 Challenges (Category Classifier)
 
