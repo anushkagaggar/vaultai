@@ -87,7 +87,7 @@ def payload(result) -> dict:
 # ── protocol ───────────────────────────────────────────────────────────────────
 
 async def test_lists_exactly_the_registry_tools_with_their_arguments(engine):
-    async with create_connected_server_and_client_session(build_server()) as client:
+    async with create_connected_server_and_client_session(build_server(enable_writes=False)) as client:
         tools = {t.name: t for t in (await client.list_tools()).tools}
         assert set(tools) == set(TOOLS)
         for name, tool in tools.items():

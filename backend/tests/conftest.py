@@ -47,6 +47,9 @@ def _no_real_redis(monkeypatch):
     # Same for Langfuse: tests must never send traces, even if backend/.env has real keys.
     monkeypatch.delenv("LANGFUSE_PUBLIC_KEY", raising=False)
     monkeypatch.delenv("LANGFUSE_SECRET_KEY", raising=False)
+    # V9: MCP write tools stay off in tests unless a test turns them on.
+    monkeypatch.delenv("MCP_ENABLE_WRITES", raising=False)
+    monkeypatch.delenv("MCP_ENABLE_DELETE", raising=False)
     redis_core.reset()
     cache.clear_memory()
     ratelimit.reset()

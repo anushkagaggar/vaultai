@@ -4,14 +4,13 @@ from datetime import date
 from typing import Optional
 from app.database import get_db
 from app.middleware.auth import get_current_user
-from app.core.categories import category_key, is_known_category, normalize_category
-from app.models.bill import CategoryFeedback
 from app.models.expense import Expense
 from app.models.user import User
 from app.schemas.expense import (CategorySuggestOut, CategorySuggestRequest, ExpenseCreate, ExpenseOut, ExpenseParseOut,
                                  ExpenseParseRequest)
 from app.ml import category_model
 from app.middleware.ratelimit import rate_limited
+from app.services import expense_service
 from app.services.expense_parser import ParseFailed, parse_expenses
 from app.tools import queries
 from sqlalchemy.future import select
@@ -88,34 +87,7 @@ async def create_expense(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-
-    new_expense = Expense(
-        user_id=current_user.id,
-        amount=expense.amount,
-        category=expense.category.lower() if expense.category else None,
-        description=expense.description,
-        expense_date=expense.expense_date or date.today(),
-        extra_data=expense.extra_data,
-    )
-
-    db.add(new_expense)
-
-    # V8: the user changed the suggested category -> a training row for the next fine-tune (same rule as bill confirm).
-    predicted = expense.predicted_category
-    if (expense.description and predicted and is_known_category(predicted)
-            and category_key(predicted) != category_key(expense.category)):
-        db.add(CategoryFeedback(
-            user_id=current_user.id,
-            text=expense.description[:255],
-            predicted=normalize_category(predicted),
-            final=expense.category,
-            source="form",
-        ))
-
-    await db.commit()
-    await db.refresh(new_expense)
-
-    return new_expense
+    return await expense_service.create(db, user_id=current_user.id, data=expense)
 
 
 @router.post("/parse", response_model=ExpenseParseOut)
@@ -151,32 +123,11 @@ async def update_expense(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-
-    result = await db.execute(
-        select(Expense).where(
-            Expense.id == expense_id,
-            Expense.user_id == current_user.id,
-        )
-    )
-
-    db_expense = result.scalar_one_or_none()
-
-    if not db_expense:
+    try:
+        return await expense_service.update(db, user_id=current_user.id, expense_id=expense_id, data=expense)
+    except expense_service.ExpenseNotFound:
         raise HTTPException(status_code=404, detail="Expense not found")
 
-    data = expense.model_dump(exclude_unset=True)
-    if "category" in data and data["category"]:
-        data["category"] = data["category"].lower()
-
-    for key, value in data.items():
-        setattr(db_expense, key, value)
-    
-    db_expense.updated_at = func.now()
-
-    await db.commit()
-    await db.refresh(db_expense)
-
-    return db_expense
 
 @router.delete("/{expense_id}", status_code=204)
 async def delete_expense(
@@ -184,23 +135,12 @@ async def delete_expense(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-
-    result = await db.execute(
-        select(Expense).where(
-            Expense.id == expense_id,
-            Expense.user_id == current_user.id,
-        )
-    )
-
-    db_expense = result.scalar_one_or_none()
-
-    if not db_expense:
+    try:
+        await expense_service.delete(db, user_id=current_user.id, expense_id=expense_id)
+    except expense_service.ExpenseNotFound:
         raise HTTPException(status_code=404, detail="Expense not found")
-
-    await db.delete(db_expense)
-    await db.commit()
-
     return None
+
 
 @router.get("/stats")
 async def expense_stats(
