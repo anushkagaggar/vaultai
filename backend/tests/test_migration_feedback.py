@@ -64,9 +64,9 @@ def columns(conn, table):
     return {c["name"] for c in sa.inspect(conn).get_columns(table)}
 
 
-def test_it_is_the_single_head_on_top_of_the_bill_migrations():
+def test_it_sits_on_top_of_the_bill_migrations():
     script = ScriptDirectory.from_config(Config(str(BACKEND / "alembic.ini")))
-    assert script.get_heads() == ["d4f8a2c61e57"]
+    assert len(script.get_heads()) == 1                  # the head itself is checked in test_migration_mcp.py
     assert script.get_revision("d4f8a2c61e57").down_revision == "c7e2f4a91b08"
 
 

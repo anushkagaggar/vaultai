@@ -288,6 +288,66 @@ class SafeSpan:
 
 
 # ---------------------------------------------------------------------------
+# MCP tool calls (V9)
+# ---------------------------------------------------------------------------
+
+class McpTrace:
+    """One trace per MCP tool call: `with McpTrace(tool, ...) as t: ...; t.finish(status=...)`.
+
+    Named "mcp <tool>", tagged "mcp" and "mcp-read" / "mcp-write", metadata source=mcp. Like the request
+    traces it carries the user only as user_hash, and it never carries the arguments (only their hash) or
+    the answer (only its size): both can hold the user's own text and financial data. Does nothing when
+    tracing is off, and never raises.
+    """
+
+    def __init__(self, tool: str, *, scope: str, user_id: Any, args_hash: str) -> None:
+        self._tool, self._scope = tool, scope
+        self._metadata = {"source": "mcp", "tool": tool, "scope": scope, "user_hash": user_hash(user_id) or ""}
+        self._args_hash = args_hash
+        self._attrs: Any = None
+        self._span: Optional[SafeSpan] = None
+
+    def __enter__(self) -> "McpTrace":
+        client = get_client()
+        if client is None:
+            return self
+        try:
+            from langfuse import propagate_attributes
+            self._attrs = propagate_attributes(
+                trace_name=f"mcp {self._tool}", tags=["mcp", f"mcp-{self._scope}"], metadata=self._metadata,
+            )
+            self._attrs.__enter__()
+        except Exception:
+            logger.debug("could not set MCP trace attributes", exc_info=True)
+            self._attrs = None
+        self._span = SafeSpan(client, f"mcp {self._tool}", input={"tool": self._tool, "args_hash": self._args_hash},
+                              metadata={**self._metadata, "request_id": get_request_id()}).__enter__()
+        return self
+
+    def finish(self, *, status: str, error: Optional[str], output_chars: int, duration_ms: int) -> None:
+        if self._span is None:
+            return
+        update: dict[str, Any] = {"output": {"status": status, "output_chars": output_chars, "duration_ms": duration_ms}}
+        if error:
+            update["status_message"] = redact(error)[:200]
+        if status == "error":
+            update["level"] = "ERROR"
+        elif status != "ok":
+            update["level"] = "WARNING"
+        self._span.update(**update)
+
+    def __exit__(self, exc_type, exc, tb) -> bool:
+        if self._span is not None:
+            self._span.__exit__(exc_type, exc, tb)
+        if self._attrs is not None:
+            try:
+                self._attrs.__exit__(exc_type, exc, tb)
+            except Exception:
+                logger.debug("could not close MCP trace attributes", exc_info=True)
+        return False
+
+
+# ---------------------------------------------------------------------------
 # LLM generations (gateway span hook)
 # ---------------------------------------------------------------------------
 

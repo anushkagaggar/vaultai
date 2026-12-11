@@ -147,6 +147,11 @@ RATELIMIT_BLOCKED = Counter(
     "Requests rejected with 429, by limiter (the route template).",
     ["limiter"],
 )
+MCP_CALLS = Counter(
+    "vaultai_mcp_calls_total",
+    "MCP tool calls, by tool and status (ok, error, denied, rate_limited).",
+    ["tool", "status"],
+)
 REDIS_ERRORS = Counter(
     "vaultai_redis_errors_total",
     "Failed Redis operations, by component. Each one means a fallback to in-memory.",

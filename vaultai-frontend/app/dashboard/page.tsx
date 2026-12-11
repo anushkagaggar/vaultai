@@ -118,7 +118,11 @@ export default function Dashboard() {
     const token = localStorage.getItem("token");
     if (!token) { router.push("/auth"); return; }
     getMe().then(setUser).catch(() => { localStorage.removeItem("token"); router.push("/auth"); });
-    loadCategories();
+    // An expired login makes this fail with 401 too; getMe above already sends the user to /auth, so the
+    // error only needs catching (uncaught, Next.js shows it as a runtime error over the login page).
+    loadCategories().catch((e) => {
+      if (!(e instanceof ApiError && e.status === 401)) console.error("Failed to load categories", e);
+    });
   }, []);
 
   // Suggest a category while the user types a new expense's description (not while editing an existing one).
